@@ -6,7 +6,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
   <skyway-beacon class="skyway-plane">
     <picture aria-hidden="true">
       <source
-        media="(width < 47.5rem)"
+        media="(width < 47.5rem) and (orientation: portrait)"
         srcset="/media/skyway/beacons-portrait.webp"
       />
       <img
@@ -42,7 +42,9 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     connectedCallback() {
       const button = this.querySelector('button')!
       const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
-      const portrait = matchMedia('(width < 47.5rem)')
+      const portrait = matchMedia(
+        '(width < 47.5rem) and (orientation: portrait)',
+      )
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
       const options = { signal: events.signal }
@@ -62,7 +64,11 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         x = y = 0
       }
 
-      const active = () => visible && !document.hidden && !reduced.matches
+      const active = () =>
+        visible &&
+        !document.hidden &&
+        !reduced.matches &&
+        getComputedStyle(this).visibility !== 'hidden'
       const sync = async () => {
         if (view) return view.setActive(active())
         if (attempted || !active()) return
@@ -91,6 +97,22 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         void sync()
       })
       observer.observe(this)
+      // The sticky camera remains in the viewport after the sky fades. Pause
+      // the flight at that boundary and wake it when the reader scrolls back.
+      const frame = this.closest('.skyway-frame')
+      for (const event of [
+        'animationstart',
+        'animationend',
+        'animationcancel',
+      ]) {
+        frame?.addEventListener(
+          event,
+          (e) => {
+            if (e.target === frame) void sync()
+          },
+          options,
+        )
+      }
       document.addEventListener('visibilitychange', sync, options)
       button.addEventListener(
         'pointermove',

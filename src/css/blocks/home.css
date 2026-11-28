@@ -223,7 +223,7 @@ skyway-beacon:not(:defined) .skyway-lamp {
   }
 }
 
-@media (width < 47.5rem) {
+@media (width < 47.5rem) and (orientation: portrait) {
   .skyway-plane {
     left: auto;
     right: 0;
@@ -246,7 +246,9 @@ skyway-beacon:not(:defined) .skyway-lamp {
     --flight-facing: 1;
     offset-path: var(--portrait-lane);
   }
+}
 
+@media (width < 47.5rem) {
   .home-hero {
     aspect-ratio: 3 / 4;
     min-block-size: 36rem;

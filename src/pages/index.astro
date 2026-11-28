@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content'
+import ThreeDPaper from '@components/three-d-paper.astro'
 import Layout from '../layouts/Layout.astro'
 
 const latestPosts = (await getCollection('blog'))
@@ -21,6 +22,7 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
     tabindex="-1"
     aria-labelledby="writing-title"
   >
+    <ThreeDPaper variant="original" />
     <div class="home-section-head">
       <h2 id="writing-title">Recent writing</h2>
       <p>Notes on design, systems, and craft.</p>
