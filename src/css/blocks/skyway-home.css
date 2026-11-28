@@ -53,7 +53,7 @@
       translate: -50% 0;
       transform-origin: center top;
       animation: descend-to-street linear both;
-      animation-range: 0px 64svh;
+      animation-range: 0px 115svh;
     }
 
     .street-panorama {
@@ -65,21 +65,28 @@
       inline-size: calc(max(100cqw, 100cqh * 2048 / 1159) / 1.036);
       aspect-ratio: 2048 / 1159;
       translate: -50% -50%;
-      mask-image: linear-gradient(black 70%, transparent);
-      mask-size: 100% 145%;
+      mask-image: linear-gradient(black 79%, transparent);
       mask-repeat: no-repeat;
       animation: sky-to-pavement linear both;
-      animation-range: 0px 49svh;
+      animation-range: 0px 86svh;
     }
 
     .live-skyway .skyway-lamp {
       pointer-events: auto;
     }
 
-    .writing-sheet {
-      transform-origin: center top;
-      animation: approach-paper ease-in-out both;
-      animation-range: 0px 100svh;
+    .paper-pages {
+      --paper-rise: 45svh;
+      margin-block-start: calc(-1 * var(--paper-rise));
+      animation: approach-paper linear both;
+      animation-range: 0px 55svh;
+    }
+
+    /* Fragment navigation measures the transformed position before it jumps.
+       Discount the entrance offset so the heading lands inside the viewport. */
+    .news-sheet :is(#main, #contact, #book-call) {
+      animation: paper-anchor-offset linear both;
+      animation-range: 0px 55svh;
     }
 
     .skyway-opening :is(.site-header, .home-intro) {
@@ -94,7 +101,8 @@
         .street-panorama,
         .live-skyway,
         .live-skyway .skyway-frame,
-        .writing-sheet,
+        .paper-pages,
+        .news-sheet :is(#main, #contact, #book-call),
         .skyway-opening .site-header,
         .skyway-opening .home-intro
       ) {
@@ -103,17 +111,23 @@
   }
 }
 
-/* The page enters with the first scroll. Leave a strip of wet road above
-   the masthead while the camera tilts, then let the sheet fill its column. */
+/* The foreground travels its own scroll distance plus the initial offset.
+   Once it clears the hero, both halves continue in normal document flow. */
 @keyframes approach-paper {
   from {
-    transform: scale(0.84);
-  }
-  43% {
-    transform: translateY(21svh) scale(0.9);
+    transform: translateY(var(--paper-rise));
   }
   to {
-    transform: none;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paper-anchor-offset {
+  from {
+    scroll-margin-block-start: calc(var(--paper-rise) + var(--spacing-s));
+  }
+  to {
+    scroll-margin-block-start: var(--spacing-s);
   }
 }
 
@@ -133,14 +147,12 @@
 
 @keyframes sky-to-pavement {
   from {
-    mask-position: top;
     opacity: 1;
   }
   24% {
     opacity: 1;
   }
   to {
-    mask-position: bottom;
     opacity: 0;
     visibility: hidden;
   }
@@ -162,7 +174,6 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: clamp(3rem, 15svh, 10rem);
   padding: 0 0 clamp(3rem, 12svh, 9rem);
 }
 
@@ -171,9 +182,7 @@
   display: flex;
   flex-direction: column;
   inline-size: min(74vw, 71rem);
-  min-block-size: min(53vw, 48rem);
-  padding: clamp(3.5rem, 5.7vw, 6.4rem) clamp(1.8rem, 4.5vw, 5rem)
-    clamp(2rem, 3.2vw, 3.6rem);
+
   color: var(--color-gray-1400);
   isolation: isolate;
   filter: drop-shadow(0 0.7rem 1.3rem rgb(0 0 0 / 32%));
@@ -182,18 +191,46 @@
   scroll-margin-block-start: var(--spacing-s);
 }
 
+.writing-panel,
+.contact-panel {
+  position: relative;
+  padding: clamp(3.5rem, 5.7vw, 6.4rem) clamp(1.8rem, 4.5vw, 5rem)
+    clamp(2.5rem, 4vw, 4.5rem);
+}
+
+.writing-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.contact-panel {
+  padding-block-start: clamp(2.8rem, 4.4vw, 5rem);
+}
+
+/* A crease in the printed stock remains visible in the HTML fallback. */
+.news-sheet:not(:has([data-rendered])) .contact-panel::before {
+  content: '';
+  position: absolute;
+  inset: -0.9rem 1.25% auto;
+  height: 1.9rem;
+  background: linear-gradient(
+    178deg,
+    transparent 2%,
+    #8b725017 40%,
+    #6a55363b 48%,
+    #fff8e6a6 51%,
+    transparent 90%
+  );
+  pointer-events: none;
+}
+
 .news-sheet three-d-paper {
   position: absolute;
   z-index: -1;
-  inset: -3% 0;
+  inset: 0;
   display: block;
   pointer-events: none;
   user-select: none;
-}
-
-.writing-sheet three-d-paper {
-  /* Let the curved top meet the viewport edge on the first scroll. */
-  inset-block-start: -0.75%;
 }
 
 /* A printed sheet stays readable before WebGL loads, with reduced motion,
@@ -201,7 +238,7 @@
 .news-sheet three-d-paper::before {
   content: '';
   position: absolute;
-  inset: 2% 1%;
+  inset: 0.45rem 1%;
   background:
     linear-gradient(105deg, #fff5dc55, transparent 13% 82%, #78613b21 98%),
     linear-gradient(8deg, #e1d6bd, #f0e8d6 48%, #e9dfcb);
@@ -302,7 +339,7 @@
 }
 
 .news-stories h3,
-.letter-sheet .contact-intro h3 {
+.contact-panel .contact-intro h3 {
   margin-block: var(--spacing-xs);
   font-size: clamp(1.85rem, 2.9vw, 3.35rem);
   line-height: 1.02;
@@ -363,7 +400,7 @@
 }
 
 .paper-end,
-.letter-sheet .contact-content::after {
+.contact-panel .contact-content::after {
   margin-block-start: auto;
   border-block-start: 3px solid currentColor;
   padding-block-start: var(--spacing-2xs);
@@ -377,7 +414,7 @@
 }
 
 .paper-end::before,
-.letter-sheet .contact-content::after {
+.contact-panel .contact-content::after {
   content: '';
   background: linear-gradient(var(--color-blue-vivid-600) 0 0) left bottom /
     2.5rem 0.25rem no-repeat;
@@ -388,57 +425,57 @@
   block-size: 0.25rem;
 }
 
-.letter-sheet .contact-section {
+.contact-panel .contact-section {
   padding: 0;
   background: transparent;
   scroll-margin-block-start: var(--spacing-xl);
 }
 
-.letter-sheet .home-chapter {
+.contact-panel .home-chapter {
   display: block;
   max-width: none;
   padding: 0;
 }
 
-.letter-sheet .contact-content {
+.contact-panel .contact-content {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: var(--spacing-s-m);
   padding-block-start: var(--spacing-s-m);
 }
 
-.letter-sheet .contact-content::after {
+.contact-panel .contact-content::after {
   grid-column: 1 / -1;
   block-size: 0.7rem;
 }
 
-.letter-sheet .contact-intro {
+.contact-panel .contact-intro {
   border-inline-end: 1px solid currentColor;
   padding-inline-end: var(--spacing-s-m);
 }
 
-.letter-sheet .contact-intro h3 {
+.contact-panel .contact-intro h3 {
   margin-block-start: 0;
 }
 
-.letter-sheet .contact-brand {
+.contact-panel .contact-brand {
   margin-block-start: var(--spacing-s);
 }
 
-.letter-sheet .contact-form {
+.contact-panel .contact-form {
   gap: var(--spacing-xs);
   margin: 0;
 }
 
-.letter-sheet .contact-field {
+.contact-panel .contact-field {
   gap: 0.2rem;
 }
 
-.letter-sheet .contact-field label {
+.contact-panel .contact-field label {
   font-weight: var(--font-weight-bold);
 }
 
-.letter-sheet .contact-field :is(input, textarea) {
+.contact-panel .contact-field :is(input, textarea) {
   min-block-size: 44px;
   background: rgb(255 255 255 / 28%);
   border: 1px solid var(--color-gray-1200);
@@ -446,11 +483,11 @@
   font-size: 1rem;
 }
 
-.letter-sheet .contact-field textarea {
+.contact-panel .contact-field textarea {
   min-block-size: clamp(8rem, 13vw, 12rem);
 }
 
-.letter-sheet .contact-submit {
+.contact-panel .contact-submit {
   background: var(--color-blue-900);
   border: 1px solid var(--color-blue-900);
   border-radius: 0;
@@ -458,7 +495,7 @@
   font-weight: var(--font-weight-bold);
 }
 
-.letter-sheet .contact-submit:is(:hover, :focus-visible) {
+.contact-panel .contact-submit:is(:hover, :focus-visible) {
   background: var(--color-blue-vivid-800);
 }
 
@@ -497,8 +534,11 @@
 @media (width < 47.5rem) {
   .news-sheet {
     inline-size: 94%;
+  }
+
+  .writing-panel,
+  .contact-panel {
     padding: clamp(3.25rem, 8vw, 4rem) 6% 2.4rem;
-    min-block-size: 0;
   }
 
   .news-sheet .home-section-head {
@@ -514,7 +554,7 @@
   }
 
   .news-stories,
-  .letter-sheet .contact-content {
+  .contact-panel .contact-content {
     grid-template-columns: 1fr;
   }
 
@@ -524,13 +564,13 @@
     border-block-start: 1px solid currentColor;
   }
 
-  .letter-sheet .contact-intro {
+  .contact-panel .contact-intro {
     padding: 0 0 var(--spacing-xs);
     border: 0;
     border-block-end: 1px solid currentColor;
   }
 
-  .letter-sheet .contact-brand {
+  .contact-panel .contact-brand {
     margin-block-start: var(--spacing-2xs);
   }
 

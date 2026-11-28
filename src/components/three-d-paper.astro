@@ -12,7 +12,7 @@ const { variant } = Astro.props
 
 <script>
   interface Paper {
-    resize(): void
+    resize(foldOffset: number): void
     paint(progress: number, cornerLift: number): void
     dispose(): void
   }
@@ -28,7 +28,8 @@ const { variant } = Astro.props
       this.controller = controller
       const { signal } = controller
       const motion = matchMedia('(prefers-reduced-motion: no-preference)')
-      const sheet = this.parentElement
+      const sheet = this.parentElement!
+      const lowerPanel = sheet.querySelector<HTMLElement>('.contact-panel')!
       const hover = matchMedia('(any-hover: hover)')
       let lift = 0
       let fromLift = 0
@@ -76,7 +77,7 @@ const { variant } = Astro.props
         const box = canvas.getBoundingClientRect()
         const radius = Math.min(box.width, box.height) * 0.14
         const dx = box.right - box.width * 0.03 - event.clientX
-        const dy = box.top + box.height * 0.04 - event.clientY
+        const dy = box.top + 14 + radius * 0.1 - event.clientY
         const closeness = Math.max(0, 1 - Math.hypot(dx, dy) / radius)
         setLift(closeness * (event.buttons === 1 ? 1 : 0.76))
       }
@@ -87,6 +88,11 @@ const { variant } = Astro.props
       sheet?.addEventListener('pointerup', followCorner, passive)
       sheet?.addEventListener('pointerleave', () => setLift(0), passive)
       sheet?.addEventListener('pointercancel', () => setLift(0), passive)
+
+      const resize = () => {
+        paper?.resize(lowerPanel.offsetTop - this.offsetTop)
+        queue()
+      }
 
       const update = async () => {
         if (!motion.matches) {
@@ -102,7 +108,7 @@ const { variant } = Astro.props
             if (signal.aborted || !near || !motion.matches || document.hidden)
               return
             paper = mountNewsprint(canvas) as Paper
-            paper.resize()
+            resize()
           } catch {
             // WebGL or the module can be unavailable. The CSS sheet stays visible.
             failed = true
@@ -127,11 +133,9 @@ const { variant } = Astro.props
         { rootMargin: '160px' },
       )
       visibility.observe(this)
-      const size = new ResizeObserver(() => {
-        paper?.resize()
-        queue()
-      })
+      const size = new ResizeObserver(resize)
       size.observe(canvas)
+      size.observe(lowerPanel)
       motion.addEventListener('change', update, { signal })
       document.addEventListener('visibilitychange', update, { signal })
       canvas.addEventListener(
@@ -147,8 +151,7 @@ const { variant } = Astro.props
         'webglcontextrestored',
         () => {
           lost = false
-          paper?.resize()
-          queue()
+          resize()
         },
         { signal },
       )

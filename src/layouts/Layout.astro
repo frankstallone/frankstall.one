@@ -25,10 +25,10 @@ const { meta } = Astro.props
       </div>
       <div class="skyway-opening"><HomeHero /></div>
       <div class="paper-pages">
-        <slot />
-        <div class="news-sheet letter-sheet">
+        <div class="news-sheet">
           <ThreeDPaper variant="original" />
-          <ContactBook />
+          <slot />
+          <div class="contact-panel"><ContactBook /></div>
         </div>
       </div>
     </main>

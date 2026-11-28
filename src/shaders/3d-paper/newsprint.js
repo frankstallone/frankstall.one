@@ -65,6 +65,7 @@ export function mountNewsprint(canvas) {
     uTwist: { value: 1.3 },
     uFlutter: { value: 0 },
     uCornerLift: { value: 0 },
+    uFold: { value: new T.Vector2() }, // Fold offset and canvas height in CSS pixels.
     uSize: { value: new T.Vector2(2, 2) },
     uRim: { value: 0.06 },
     uRimA: { value: 0 },
@@ -79,11 +80,20 @@ export function mountNewsprint(canvas) {
     // the silhouette and turns the surface normal into the light.
     const bend = 'sheetPoint(uv, sheetP, objectNormal);'
     shader.vertexShader =
-      'uniform float uCornerLift;\nvarying float vCornerShade;\n' +
+      'uniform float uCornerLift; uniform vec2 uFold; varying float vFoldPx; varying float vCornerShade;\n' +
       shader.vertexShader.replace(
         bend,
         bend +
           `
+      // Keep the long sheet's edge curl proportional to its width. The fold
+      // follows the boundary between the live articles and form as they reflow.
+      float edgeWave = min(min(1.0, uSize.x / uSize.y), 390.0 / uFold.y);
+      sheetP.y = mix((uv.y - 0.5) * uSize.y, sheetP.y, edgeWave);
+      float crease = uFold.x + 2.0 * sin(6.0 * uv.x) + 3.0 * (uv.x - 0.5);
+      vFoldPx = (0.5 - sheetP.y * 0.5) * uFold.y - crease;
+      float ridge = exp(-abs(vFoldPx) / 20.0);
+      sheetP.z += 0.018 * ridge;
+      sheetP.x *= 1.0 - 0.012 * ridge;
       vec2 outward = vec2(0.8, 0.6);
       float band = min(uSize.x, uSize.y) * (0.095 + uCornerLift * 0.027);
       float distanceToTip = dot((1.0 - uv) * uSize, outward);
@@ -100,10 +110,17 @@ export function mountNewsprint(canvas) {
     `,
       )
     shader.fragmentShader =
-      'varying float vCornerShade;\n' +
+      'varying float vFoldPx; varying float vCornerShade;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\n diffuseColor.rgb *= 1.0 - 0.23 * vCornerShade;',
+        `#include <color_fragment>
+        float above = exp(-abs(vFoldPx + 2.0) / 12.0);
+        float below = smoothstep(-1.0, 1.5, vFoldPx);
+        float pressed = exp(-abs(vFoldPx) / 0.95);
+        float foldLight = 1.0 - 0.22 * above * (1.0 - below)
+          + 0.13 * exp(-abs(vFoldPx - 2.0) / 6.0) * below
+          - 0.16 * pressed - 0.05 * below;
+        diffuseColor.rgb *= foldLight * (1.0 - 0.23 * vCornerShade);`,
       )
   }
   const geometry = new T.PlaneGeometry(2, 2, 64, 48)
@@ -119,7 +136,7 @@ export function mountNewsprint(canvas) {
   let paintedProgress = NaN
   let paintedLift = NaN
 
-  function resize() {
+  function resize(foldOffset) {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
@@ -135,7 +152,9 @@ export function mountNewsprint(canvas) {
     camera.left = -aspect
     camera.right = aspect
     camera.updateProjectionMatrix()
-    uniforms.uSize.value.set(2 * aspect, 1.88)
+    // Give the curved outer edges 14 CSS pixels of clearance at each end.
+    uniforms.uSize.value.set(2 * aspect, 2 - 56 / height)
+    uniforms.uFold.value.set(foldOffset, height)
     fiber.repeat.set(width / 220, height / 220)
     paintedProgress = NaN
   }
