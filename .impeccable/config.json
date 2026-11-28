@@ -6,9 +6,29 @@
       {
         "rule": "side-tab",
         "value": "*",
-        "files": ["src/css/global/global-styles.css"],
+        "files": [
+          "src/css/global/global-styles.css"
+        ],
         "createdAt": "2026-10-08T22:25:14.106Z",
         "reason": "Agent: The flagged border belongs to the semantic blockquote selector. Its neutral gray rule separates quoted passages from article prose, including quotations in taste-is-trained-judgment.mdx and craft-is-time-on-stone.mdx; this is quotation styling, not a decorative card accent."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "src/shaders/threeui.css"
+        ],
+        "createdAt": "2026-11-28T19:22:25.170Z",
+        "reason": "Agent verified Geist belongs to the checksum-pinned ThreeUI demo stylesheet. The live newspaper uses Inter."
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/shaders/threeui.css"
+        ],
+        "createdAt": "2026-11-28T19:22:25.183Z",
+        "reason": "Agent verified the gradient belongs to the upstream animated dock demo. Its CSS is absent from the built homepage and the registered source must retain its checksum."
       }
     ]
   }
