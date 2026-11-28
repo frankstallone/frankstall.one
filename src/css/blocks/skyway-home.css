@@ -29,8 +29,8 @@
   aspect-ratio: auto;
 }
 
-/* The live sky and the street move on the same registered camera. A soft
-   edge lets the lower part of the photograph give way to the wet road. */
+/* Composite the live beacons over the panorama at full strength. At the end
+   of the pan the entire assembled scene fades into the beacon-free street. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll(root block)) {
     .skyway-opening {
@@ -44,7 +44,6 @@
       background: transparent;
     }
 
-    .street-panorama,
     .live-skyway {
       position: absolute;
       inset: 50% auto auto 50%;
@@ -54,9 +53,6 @@
       transform-origin: center top;
       animation: descend-to-street linear both;
       animation-range: 0px 115svh;
-    }
-
-    .street-panorama {
       background: url('/media/skyway/skyway-descent.webp') center / 100% 100%;
     }
 
@@ -73,8 +69,6 @@
         linear-gradient(black 91%, transparent 99%);
       mask-composite: intersect;
       mask-repeat: no-repeat;
-      animation: sky-to-pavement linear both;
-      animation-range: 0px 86svh;
     }
 
     .live-skyway .skyway-lamp {
@@ -104,9 +98,7 @@
        it into an animation shorthand that current browsers discard. */
     .skyway-home
       :is(
-        .street-panorama,
         .live-skyway,
-        .live-skyway .skyway-frame,
         .paper-pages,
         .news-sheet :is(#main, #contact, #book-call),
         .skyway-opening .site-header,
@@ -147,20 +139,8 @@
   }
   to {
     opacity: 0;
-    transform: translateY(-68.01%);
-  }
-}
-
-@keyframes sky-to-pavement {
-  from {
-    opacity: 1;
-  }
-  24% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
     visibility: hidden;
+    transform: translateY(-68.01%);
   }
 }
 
@@ -604,15 +584,12 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
-      .street-panorama,
       .live-skyway {
         inset-inline: auto 0;
         inline-size: max(100cqw, calc(100cqh * 1008 / 1351));
         aspect-ratio: 1268 / 2480;
         translate: none;
         animation-name: descend-to-street-portrait;
-      }
-      .street-panorama {
         background-image: url('/media/skyway/descent-portrait.webp');
       }
       .live-skyway .skyway-frame {
@@ -639,6 +616,7 @@
   }
   to {
     opacity: 0;
+    visibility: hidden;
     transform: translate(calc((100% - 100cqw) / 2), -65.726%);
   }
 }

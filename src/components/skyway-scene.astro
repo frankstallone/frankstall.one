@@ -99,16 +99,16 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       observer.observe(this)
       // The sticky camera remains in the viewport after the sky fades. Pause
       // the flight at that boundary and wake it when the reader scrolls back.
-      const frame = this.closest('.skyway-frame')
+      const camera = this.closest('.live-skyway')
       for (const event of [
         'animationstart',
         'animationend',
         'animationcancel',
       ]) {
-        frame?.addEventListener(
+        camera?.addEventListener(
           event,
           (e) => {
-            if (e.target === frame) void sync()
+            if (e.target === camera) void sync()
           },
           options,
         )
