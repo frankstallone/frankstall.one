@@ -318,26 +318,6 @@ skyway-beacon:not(:defined) .skyway-lamp {
   margin-block-start: var(--spacing-xs);
 }
 
-.home-posts {
-  display: grid;
-  gap: var(--spacing-l-xl);
-  margin: 0;
-}
-
-.home-post,
-.home-work-copy {
-  display: grid;
-  gap: var(--spacing-2xs);
-}
-
-.home-post time,
-.home-meta {
-  color: var(--color-gray-1100);
-  font-size: var(--text-step-00);
-}
-
-.home-post h3,
-.home-work h3,
 .home-about-copy h3 {
   @apply text-step-1;
   line-height: var(--leading-snug);
@@ -345,34 +325,10 @@ skyway-beacon:not(:defined) .skyway-lamp {
   text-wrap: pretty;
 }
 
-.home-post h3 a,
-.home-work h3 a {
-  text-decoration-color: transparent;
-}
-
-.home-post h3 a:hover,
-.home-work h3 a:hover,
-.home-post h3 a:focus-visible,
-.home-work h3 a:focus-visible {
-  text-decoration-color: currentColor;
-}
-
-.home-post > p,
-.home-work-copy > p:last-child,
 .home-about-copy > p {
   max-inline-size: 60ch;
   color: var(--color-gray-1200);
   line-height: var(--leading-reading);
-}
-
-.home-work-video {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-}
-
-.home-work-copy {
-  margin-block-start: var(--spacing-s);
 }
 
 .home-about-copy h3 {
