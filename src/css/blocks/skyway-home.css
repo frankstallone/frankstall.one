@@ -496,6 +496,11 @@
 }
 
 .skyway-horizon .site-footer {
+  --footer-shadow-color: color-mix(
+    in srgb,
+    var(--color-blue-1000) 40%,
+    transparent
+  );
   inline-size: 100%;
   max-width: none;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -503,7 +508,11 @@
   padding: var(--spacing-xl) max(5vw, var(--spacing-m))
     clamp(7rem, 20svh, 14rem);
   color: var(--color-gray-300);
-  text-shadow: 0 1px 4px var(--color-blue-1000);
+  text-shadow: 0 1px 2px var(--footer-shadow-color);
+}
+
+.skyway-horizon .site-footer svg {
+  filter: drop-shadow(0 1px 1px var(--footer-shadow-color));
 }
 
 .skyway-horizon .footer-signature,
