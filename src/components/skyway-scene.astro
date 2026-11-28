@@ -1,0 +1,145 @@
+---
+import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
+---
+
+<div class="skyway-frame">
+  <skyway-beacon class="skyway-plane">
+    <picture aria-hidden="true">
+      <source
+        media="(width < 47.5rem)"
+        srcset="/media/skyway/beacons-portrait.webp"
+      />
+      <img
+        src="/media/skyway/beacons-wide.webp"
+        srcset="/media/skyway/beacons-wide.webp 1280w, /media/skyway/beacons-wide-2k.webp 2048w"
+        sizes="100vw"
+        width="2048"
+        height="1159"
+        alt=""
+        fetchpriority="high"
+      />
+    </picture>
+    <span
+      class="skyway-headlights"
+      aria-hidden="true"
+      style={{
+        '--wide-lane': cssLane(wideLane),
+        '--portrait-lane': cssLane(portraitLane),
+      }}></span>
+    <button
+      type="button"
+      class="skyway-lamp"
+      aria-label="Signal the skyway"
+      title="Signal the skyway"></button>
+  </skyway-beacon>
+</div>
+
+<script>
+  import type { BeaconView } from '../lib/skyway-beacon'
+  class SkywayBeacon extends HTMLElement {
+    private stop?: () => void
+
+    connectedCallback() {
+      const button = this.querySelector('button')!
+      const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
+      const portrait = matchMedia('(width < 47.5rem)')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+      const events = new AbortController()
+      const options = { signal: events.signal }
+      let view: BeaconView | undefined
+      let attempted = false
+      let generation = 0
+      let visible = false
+      let x = 0
+      let y = 0
+      let timer: number | undefined
+
+      const reset = () => {
+        generation++
+        view?.dispose()
+        view = undefined
+        attempted = false
+        x = y = 0
+      }
+
+      const active = () => visible && !document.hidden && !reduced.matches
+      const sync = async () => {
+        if (view) return view.setActive(active())
+        if (attempted || !active()) return
+        const version = generation
+        attempted = true
+        try {
+          const { createBeaconView } = await import('../lib/skyway-beacon')
+          if (version !== generation) return
+          const ready = await createBeaconView(this, portrait.matches)
+          if (version !== generation) return ready.dispose()
+          view = ready
+          view.aim(x, y)
+          view.setActive(active())
+        } catch {
+          // The photograph and signal still work when WebGL is unavailable.
+        }
+      }
+
+      const tilt = (horizontal: number, vertical: number) => {
+        x = horizontal
+        y = vertical
+        view?.aim(x, y)
+      }
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        void sync()
+      })
+      observer.observe(this)
+      document.addEventListener('visibilitychange', sync, options)
+      button.addEventListener(
+        'pointermove',
+        (event) => {
+          if (event.pointerType === 'touch') return
+          const box = button.getBoundingClientRect()
+          tilt(
+            (2 * (event.clientX - box.left)) / box.width - 1,
+            (2 * (event.clientY - box.top)) / box.height - 1,
+          )
+        },
+        options,
+      )
+      button.addEventListener('pointerleave', () => tilt(0, 0), options)
+      button.addEventListener(
+        'click',
+        () => {
+          for (const animation of lights.getAnimations()) {
+            animation.currentTime = animation.effect?.getTiming().delay ?? 0
+            animation.play()
+          }
+          button.dataset.signal = ''
+          tilt(0.9, -0.35)
+          clearTimeout(timer)
+          timer = window.setTimeout(() => {
+            delete button.dataset.signal
+            tilt(0, 0)
+          }, 850)
+        },
+        options,
+      )
+      const rebuild = () => {
+        reset()
+        void sync()
+      }
+      portrait.addEventListener('change', rebuild, options)
+      reduced.addEventListener('change', rebuild, options)
+      this.stop = () => {
+        observer.disconnect()
+        events.abort()
+        clearTimeout(timer)
+        reset()
+      }
+    }
+
+    disconnectedCallback() {
+      this.stop?.()
+    }
+  }
+  if (!customElements.get('skyway-beacon'))
+    customElements.define('skyway-beacon', SkywayBeacon)
+</script>
