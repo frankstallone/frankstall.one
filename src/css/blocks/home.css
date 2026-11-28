@@ -1,39 +1,295 @@
-.home-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: var(--spacing-l);
-  padding-block: var(--spacing-xl-2xl) var(--spacing-2xl-3xl);
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 30rem;
+  aspect-ratio: 16 / 9;
+  margin-block-end: var(--spacing-xl-2xl);
+  overflow: clip;
+  color: var(--color-gray-100);
+  background: var(--color-gray-1400);
+}
+
+.skyway-frame {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+.skyway-plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100cqw, calc(100cqh * 2048 / 1159));
+  aspect-ratio: 2048 / 1159;
+}
+
+.skyway-plane picture,
+.skyway-plane img,
+.skyway-plane > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skyway-plane > canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.skyway-lamp {
+  position: absolute;
+  left: 66%;
+  top: 7%;
+  width: 28%;
+  height: 50%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+skyway-beacon:not(:defined) .skyway-lamp {
+  display: none;
+}
+
+.skyway-lamp:focus-visible {
+  outline: none;
+}
+
+.skyway-lamp:focus-visible::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 67%;
+  top: 90%;
+  translate: -50% -50%;
+  width: 22%;
+  height: 10%;
+  border-radius: 50%;
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.skyway-lamp[data-signal]::after {
+  content: '';
+  position: absolute;
+  left: 67%;
+  top: 90%;
+  translate: -50% -50%;
+  width: 14%;
+  height: 5%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    var(--color-orange-200),
+    transparent 75%
+  );
+  mix-blend-mode: screen;
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.home-hero .site-header a,
+.home-intro-copy {
+  pointer-events: auto;
 }
 
 .home-intro-copy {
-  min-inline-size: 0;
+  width: fit-content;
+}
+
+.home-hero > .wrapper {
+  pointer-events: none;
+  inline-size: 100%;
+  max-width: none;
+  padding-inline: max(6.25%, var(--spacing-m));
+}
+
+.home-hero > .site-header {
+  position: absolute;
+  inset-block-start: 0;
+}
+
+.home-intro {
+  padding-block: var(--spacing-2xl-3xl);
 }
 
 .home-intro h1 {
-  @apply text-step-4;
-  max-inline-size: 24ch;
+  font-size: clamp(var(--text-step-3), 4vw, var(--text-step-5));
   font-weight: var(--font-weight-medium);
-  line-height: var(--leading-fine);
+  line-height: var(--leading-flat);
   letter-spacing: -0.035em;
   text-wrap: initial;
 }
 
 .home-intro h1 span {
   display: block;
-  color: var(--color-gray-1100);
 }
 
 .home-intro-copy > p {
-  max-inline-size: 48ch;
-  margin-block-start: var(--spacing-m);
-  color: var(--color-gray-1100);
+  max-inline-size: 41ch;
+  margin-block-start: var(--spacing-s);
+  font-size: var(--text-step-0);
+  line-height: var(--leading-snug);
 }
 
-.home-intro .flux-instrument {
-  inline-size: min(100%, 16rem);
-  justify-self: center;
-  margin-inline-end: 0;
+/* The lane runs beside the guide tubes and widens toward the viewer in each photograph. */
+.skyway-headlights {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (offset-path: shape(from 0% 0%, line to 100% 100%)) {
+    .skyway-headlights {
+      display: block;
+      position: absolute;
+      inset: 0 auto auto 0;
+      inline-size: 14%;
+      aspect-ratio: 2 / 1;
+      --bend-height: 9%;
+      --flyover-lift: -165%;
+      --flight-facing: -1;
+      opacity: 0;
+      offset-path: var(--wide-lane);
+      offset-rotate: 0deg;
+      z-index: 1;
+      animation: skyway-pass 4.8s cubic-bezier(0.33, 0.25, 0.66, 0.58) 1.2s both;
+      pointer-events: none;
+    }
+  }
+}
+
+/* The same car grows from two points of light to a foreshortened underbody. */
+.skyway-headlights::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--flight-facing));
+  background:
+    radial-gradient(ellipse 5% 8% at 21% 11%, white, transparent),
+    radial-gradient(ellipse 5% 8% at 62% 35%, white, transparent),
+    url('/media/skyway/flyover.webp') center / contain no-repeat;
+}
+
+.skyway-plane[data-flight-ready] .skyway-headlights::before {
+  display: none;
+}
+
+@keyframes skyway-pass {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.025, 0.018);
+    filter: brightness(2.8) drop-shadow(0 0 9px var(--color-gray-200));
+  }
+  15% {
+    opacity: 1;
+  }
+  45% {
+    offset-distance: 16%;
+    transform: scale(0.038, 0.025);
+  }
+  70% {
+    offset-distance: 37%;
+    transform: translate(-6%, var(--bend-height)) scale(0.09, 0.055);
+  }
+  84% {
+    offset-distance: 60%;
+    transform: translate(-13%, 0%) scale(0.21, 0.15);
+    filter: brightness(1.3) drop-shadow(0 0 2px var(--color-gray-200));
+  }
+  92% {
+    offset-distance: 78%;
+    transform: translate(-24%, -12%) scale(0.4, 0.32);
+  }
+  97% {
+    offset-distance: 92%;
+    transform: translate(-33%, -38%) scale(0.7, 0.64);
+  }
+  100% {
+    /* Stay on the open end of the lane after the car clears the viewport. */
+    offset-distance: 99.99%;
+    opacity: 1;
+    transform: translate(-32%, var(--flyover-lift)) scale(1);
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+}
+
+@media (width < 47.5rem) and (orientation: portrait) {
+  .skyway-plane {
+    left: auto;
+    right: 0;
+    translate: 0 -50%;
+    width: max(100cqw, calc(100cqh * 1008 / 1351));
+    aspect-ratio: 1008 / 1351;
+  }
+
+  .skyway-lamp {
+    left: 54%;
+    top: 5%;
+    width: 45%;
+    height: 36.5%;
+  }
+
+  .skyway-headlights {
+    inline-size: 19%;
+    --bend-height: -6%;
+    --flyover-lift: -235%;
+    --flight-facing: 1;
+    offset-path: var(--portrait-lane);
+  }
+}
+
+@media (width < 47.5rem) {
+  .home-hero {
+    aspect-ratio: 3 / 4;
+    min-block-size: 36rem;
+  }
+
+  .home-hero .site-header {
+    gap: var(--spacing-2xs);
+    padding-block: var(--spacing-2xs);
+    font-size: var(--text-step-000);
+  }
+
+  .home-hero .site-wordmark-image {
+    inline-size: clamp(6rem, 26vw, 9rem);
+  }
+
+  .home-hero .site-navigation {
+    gap: var(--spacing-xs);
+  }
+
+  .home-intro-copy {
+    max-inline-size: 75%;
+  }
+
+  .home-intro {
+    margin-block-start: 17%;
+  }
+
+  .home-intro h1 {
+    max-inline-size: 18ch;
+    font-size: var(--text-step-3);
+    line-height: var(--leading-fine);
+  }
+
+  .home-intro h1 span {
+    text-wrap: balance;
+  }
+
+  .home-intro-copy > p {
+    max-inline-size: 32ch;
+    font-size: var(--text-step-00);
+  }
 }
 
 .home-chapter {
@@ -64,26 +320,6 @@
   margin-block-start: var(--spacing-xs);
 }
 
-.home-posts {
-  display: grid;
-  gap: var(--spacing-l-xl);
-  margin: 0;
-}
-
-.home-post,
-.home-work-copy {
-  display: grid;
-  gap: var(--spacing-2xs);
-}
-
-.home-post time,
-.home-meta {
-  color: var(--color-gray-1100);
-  font-size: var(--text-step-00);
-}
-
-.home-post h3,
-.home-work h3,
 .home-about-copy h3 {
   @apply text-step-1;
   line-height: var(--leading-snug);
@@ -91,34 +327,10 @@
   text-wrap: pretty;
 }
 
-.home-post h3 a,
-.home-work h3 a {
-  text-decoration-color: transparent;
-}
-
-.home-post h3 a:hover,
-.home-work h3 a:hover,
-.home-post h3 a:focus-visible,
-.home-work h3 a:focus-visible {
-  text-decoration-color: currentColor;
-}
-
-.home-post > p,
-.home-work-copy > p:last-child,
 .home-about-copy > p {
   max-inline-size: 60ch;
   color: var(--color-gray-1200);
   line-height: var(--leading-reading);
-}
-
-.home-work-video {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-}
-
-.home-work-copy {
-  margin-block-start: var(--spacing-s);
 }
 
 .home-about-copy h3 {
@@ -135,15 +347,6 @@
 }
 
 @media (width >= 47.5rem) {
-  .home-intro {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    column-gap: var(--spacing-l-xl);
-  }
-
-  .home-intro .flux-instrument {
-    inline-size: min(100%, 22rem);
-  }
-
   .home-chapter {
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
     column-gap: var(--spacing-xl);

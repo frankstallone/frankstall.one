@@ -51,6 +51,7 @@
     "slugify": "^1.6.9",
     "tailwind-merge": "^3.7.1",
     "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
     "typescript": "^5.9.3",
     "vgpu": "^0.3.1",
     "wgpu-matrix": "^3.4.2"
@@ -59,6 +60,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
+    "@types/three": "^0.187.0",
     "@webgpu/types": "^0.1.74",
     "drizzle-kit": "^0.31.11",
     "jsdom": "^26.1.0",

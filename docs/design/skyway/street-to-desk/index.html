@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Skyway to street to desk · Homepage references</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: #0e1218;
+        color: #f1eee8;
+        font:
+          1rem/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 112rem;
+        margin: auto;
+        padding: clamp(1rem, 3vw, 3rem);
+      }
+      h1 {
+        font-size: clamp(1.8rem, 3.2vw, 3.5rem);
+        line-height: 1.06;
+        letter-spacing: -0.045em;
+        margin: 0 0 0.65rem;
+      }
+      p {
+        margin: 0.3rem 0 1rem;
+        color: #c3cbd2;
+      }
+      .controls {
+        display: flex;
+        align-items: end;
+        gap: 1rem 2rem;
+        flex-wrap: wrap;
+        margin: 1.3rem 0;
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+      legend {
+        color: #b7c0c9;
+        padding: 0 0 0.3rem;
+        font-size: 0.875rem;
+      }
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        margin-right: 0.65rem;
+        cursor: pointer;
+      }
+      input {
+        accent-color: #cce8d7;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      a:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #a4efda;
+        outline-offset: 2px;
+      }
+      .columns,
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(0.6rem, 1.6vw, 2rem);
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin: 0;
+        padding: 0.5rem 0;
+      }
+      .column-title {
+        background: #0e1218;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      .frame,
+      .frame img {
+        display: block;
+        width: 100%;
+      }
+      .frame img {
+        height: auto;
+      }
+      .frame:focus-visible {
+        outline-offset: -3px;
+        position: relative;
+        z-index: 2;
+      }
+      .alt-pavement,
+      .small-switch {
+        display: none;
+      }
+      main:has(#pavement:checked) .alt-curb {
+        display: none;
+      }
+      main:has(#pavement:checked) .alt-pavement {
+        display: block;
+      }
+      #angles {
+        margin-top: 2rem;
+        scroll-margin: 1rem;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin: 0.25rem 0;
+        color: #c3cbd2;
+      }
+      @media (max-width: 46rem) {
+        .columns,
+        .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .small-switch {
+          display: block;
+        }
+        .original {
+          display: none;
+        }
+        main:has(#show-original:checked) .original {
+          display: block;
+        }
+        main:has(#show-original:checked) .revision {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Skyway to street to desk</h1>
+      <p>Skyway hero → About → Recent writing → Contact → Footer</p>
+      <div class="controls">
+        <fieldset class="small-switch">
+          <legend>View</legend>
+          <label
+            ><input
+              type="radio"
+              name="version"
+              id="show-revised"
+              checked
+            />Revised</label
+          ><label
+            ><input
+              type="radio"
+              name="version"
+              id="show-original"
+            />Originals</label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>About in the revised scroll</legend>
+          <label
+            ><input type="radio" name="street" id="curb" checked />At the
+            curb</label
+          ><label
+            ><input type="radio" name="street" id="pavement" />Close to the
+            pavement</label
+          >
+        </fieldset>
+        <a href="#angles">Compare both street angles</a>
+      </div>
+      <div class="columns">
+        <section class="original">
+          <h2 class="column-title">Original references</h2>
+          <a
+            class="frame"
+            href="approved-hero.jpg"
+            aria-label="Open full image — Approved skyway hero"
+            ><img
+              src="approved-hero.jpg"
+              alt="Approved skyway hero"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="../about-b.webp"
+            aria-label="Open full image — Original About B"
+            ><img
+              src="../about-b.webp"
+              alt="Original About B"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="../writing-b.webp"
+            aria-label="Open full image — Original Writing B"
+            ><img
+              src="../writing-b.webp"
+              alt="Original Writing B"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="../contact-b.webp"
+            aria-label="Open full image — Original Contact B"
+            ><img
+              src="../contact-b.webp"
+              alt="Original Contact B"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="../footer-a.webp"
+            aria-label="Open full image — Original Footer A"
+            ><img
+              src="../footer-a.webp"
+              alt="Original Footer A"
+              width="1920"
+              height="1080"
+          /></a>
+        </section>
+        <section class="revision">
+          <h2 class="column-title">Revised scroll</h2>
+          <a
+            class="frame"
+            href="approved-hero.jpg"
+            aria-label="Open full image — Approved skyway hero"
+            ><img
+              src="approved-hero.jpg"
+              alt="Approved skyway hero"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame alt-curb"
+            href="about-curb.webp"
+            aria-label="Open full image — About from the curb, with the copy on the left"
+            ><img
+              src="about-curb.webp"
+              alt="About from the curb, with the copy on the left"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame alt-pavement"
+            href="about-pavement.webp"
+            aria-label="Open full image — About close to the pavement, with the copy on the right"
+            ><img
+              src="about-pavement.webp"
+              alt="About close to the pavement, with the copy on the right"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="writing.webp"
+            aria-label="Open full image — Recent writing on the desk by the rain-speckled window"
+            ><img
+              src="writing.webp"
+              alt="Recent writing on the desk by the rain-speckled window"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="contact.webp"
+            aria-label="Open full image — Contact reply sheet on the same desk"
+            ><img
+              src="contact.webp"
+              alt="Contact reply sheet on the same desk"
+              width="1920"
+              height="1080"
+          /></a>
+          <a
+            class="frame"
+            href="footer.webp"
+            aria-label="Open full image — Footer variation with the unfinished stone ends"
+            ><img
+              src="footer.webp"
+              alt="Footer variation with the unfinished stone ends"
+              width="1920"
+              height="1080"
+          /></a>
+        </section>
+      </div>
+      <section id="angles">
+        <h2>About from two street angles</h2>
+        <div class="pair">
+          <figure>
+            <a
+              class="frame"
+              href="about-curb.webp"
+              aria-label="Open full image — About from the curb, with the copy on the left"
+              ><img
+                src="about-curb.webp"
+                alt="About from the curb, with the copy on the left"
+                width="1920"
+                height="1080"
+            /></a>
+            <figcaption>
+              About from the curb, with the copy on the left
+            </figcaption>
+          </figure>
+          <figure>
+            <a
+              class="frame"
+              href="about-pavement.webp"
+              aria-label="Open full image — About close to the pavement, with the copy on the right"
+              ><img
+                src="about-pavement.webp"
+                alt="About close to the pavement, with the copy on the right"
+                width="1920"
+                height="1080"
+            /></a>
+            <figcaption>
+              About close to the pavement, with the copy on the right
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

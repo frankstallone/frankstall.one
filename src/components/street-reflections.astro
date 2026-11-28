@@ -1,0 +1,86 @@
+<street-reflections aria-hidden="true"></street-reflections>
+
+<style>
+  street-reflections {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  street-reflections :global(canvas) {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+
+<script>
+  import type { createStreetReflections } from '../lib/street-reflections'
+
+  class StreetReflections extends HTMLElement {
+    private stop?: () => void
+    connectedCallback() {
+      const pages = this.closest('main')?.querySelector('.paper-pages')
+      if (!pages) return
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+      const portrait = matchMedia(
+        '(width < 47.5rem) and (orientation: portrait)',
+      )
+      const events = new AbortController()
+      let view: Awaited<ReturnType<typeof createStreetReflections>> | undefined
+      let wanted = false,
+        attempted = false,
+        generation = 0
+      const active = () => wanted && !reduced.matches && !document.hidden
+      const sync = async () => {
+        if (view) return view.setActive(active())
+        if (attempted || !active()) return
+        attempted = true
+        const version = generation
+        try {
+          const { createStreetReflections } =
+            await import('../lib/street-reflections')
+          if (version !== generation) return
+          const ready = await createStreetReflections(this, portrait.matches)
+          if (version !== generation) return ready.dispose()
+          view = ready
+          view.setActive(active())
+        } catch {
+          // The underlying photograph is the same texture as the shader input.
+        }
+      }
+      const reset = () => {
+        generation++
+        view?.dispose()
+        view = undefined
+        attempted = false
+      }
+      portrait.addEventListener(
+        'change',
+        () => {
+          reset()
+          void sync()
+        },
+        { signal: events.signal },
+      )
+      reduced.addEventListener('change', sync, { signal: events.signal })
+      document.addEventListener('visibilitychange', sync, {
+        signal: events.signal,
+      })
+      const observer = new IntersectionObserver(([entry]) => {
+        wanted = entry.isIntersecting
+        void sync()
+      })
+      observer.observe(pages)
+      this.stop = () => {
+        events.abort()
+        observer.disconnect()
+        reset()
+      }
+    }
+    disconnectedCallback() {
+      this.stop?.()
+    }
+  }
+  if (!customElements.get('street-reflections'))
+    customElements.define('street-reflections', StreetReflections)
+</script>

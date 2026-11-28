@@ -1,9 +1,10 @@
 ---
 import Header from './Header.astro'
-import FluxCapacitorHero from './flux-capacitor-hero.astro'
+import SkywayScene from './skyway-scene.astro'
 ---
 
 <div id="hero" class="home-hero">
+  <div class="live-skyway"><SkywayScene /></div>
   <Header />
   <div class="wrapper home-intro">
     <div class="home-intro-copy">
@@ -16,8 +17,5 @@ import FluxCapacitorHero from './flux-capacitor-hero.astro'
         craft meet.
       </p>
     </div>
-    <FluxCapacitorHero
-      sizes="(min-width: 60rem) 22rem, (min-width: 47.5rem) 34vw, 16rem"
-    />
   </div>
 </div>
