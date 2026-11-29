@@ -1,5 +1,4 @@
 import {
-  LinearFilter,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
@@ -10,7 +9,6 @@ import {
   SRGBColorSpace,
   Texture,
   Vector2,
-  Vector4,
   WebGLRenderer,
 } from 'three'
 import { createSkywayFlight } from './skyway-flight'
@@ -29,17 +27,15 @@ async function loadImage(url: string) {
   return image
 }
 
-// The atlas pairs restored sky with a cutout whose alpha encodes surface depth.
 export async function createBeaconView(
   host: HTMLElement,
   portrait: boolean,
 ): Promise<BeaconView> {
   const photo = host.querySelector('picture img') as HTMLImageElement
-  const sign = host.querySelector<HTMLImageElement>('.skyway-gateway')!
+  const sign = host.querySelector<HTMLImageElement>('.skyway-gateway img')!
   const size = portrait ? 'portrait' : 'wide'
   await Promise.all([photo.decode(), sign.decode()])
-  const [atlasImage, maskImage, plateImage] = await Promise.all([
-    loadImage(`/media/skyway/beacon-${size}-relief.webp`),
+  const [maskImage, plateImage] = await Promise.all([
     loadImage(`/media/skyway/breeze-${size}.png`),
     loadImage(photo.currentSrc),
   ])
@@ -50,23 +46,11 @@ export async function createBeaconView(
     antialias: true,
     powerPreference: 'low-power',
   })
-  const texture = new Texture(atlasImage)
-  texture.generateMipmaps = false
-  texture.minFilter = LinearFilter
   const photograph = new Texture(plateImage)
   const windMask = new Texture(maskImage)
-  texture.colorSpace = photograph.colorSpace = SRGBColorSpace
-  texture.needsUpdate = photograph.needsUpdate = windMask.needsUpdate = true
+  photograph.colorSpace = SRGBColorSpace
+  photograph.needsUpdate = windMask.needsUpdate = true
   const { width, height } = maskImage
-  const button = host.querySelector('button')!
-  const box = button.getBoundingClientRect()
-  const plane = host.getBoundingClientRect()
-  const patch = new Vector4(
-    (box.left - plane.left) / plane.width,
-    (plane.bottom - box.bottom) / plane.height,
-    box.width / plane.width,
-    box.height / plane.height,
-  )
   const scene = new Scene()
   const camera = new OrthographicCamera(0, width, height, 0, 1, width * 4)
   camera.position.z = width * 2
@@ -74,8 +58,6 @@ export async function createBeaconView(
     uniforms: {
       photo: { value: photograph },
       windMask: { value: windMask },
-      atlas: { value: texture },
-      skyRegion: { value: patch },
       artSize: { value: new Vector2(width, height) },
       seconds: { value: 0 },
     },
@@ -85,23 +67,6 @@ export async function createBeaconView(
   })
   const background = new Mesh(new PlaneGeometry(width, height), air)
   background.position.set(width / 2, height / 2, -width)
-  const lampWidth = width * patch.z
-  const lamp = new PlaneGeometry(lampWidth, height * patch.w, 100, 100)
-  const samples = document.createElement('canvas')
-  samples.width = samples.height = 101
-  const ctx = samples.getContext('2d')!
-  const half = atlasImage.width / 2
-  ctx.drawImage(atlasImage, half, 0, half, atlasImage.height, 0, 0, 101, 101)
-  const pixels = ctx.getImageData(0, 0, 101, 101).data
-  const { position, uv } = lamp.attributes
-  for (let i = 0; i < position.count; i++) {
-    position.setZ(i, (pixels[i * 4 + 3] / 255 - 0.4) * lampWidth * 0.26)
-    uv.setX(i, (half + 0.5 + uv.getX(i) * (half - 1)) / atlasImage.width)
-  }
-  const material = new MeshBasicMaterial({ map: texture, alphaTest: 0.08 })
-  const beacon = new Mesh(lamp, material)
-  const centerX = width * (patch.x + patch.z / 2)
-  const centerY = height * (patch.y + patch.w / 2)
   const signTexture = new Texture(sign)
   signTexture.colorSpace = SRGBColorSpace
   signTexture.needsUpdate = true
@@ -114,7 +79,7 @@ export async function createBeaconView(
     }),
   )
   const signCenter = new Vector2()
-  scene.add(background, beacon, gateway)
+  scene.add(background, gateway)
   let disposed = false
   let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
   void createSkywayFlight(host, portrait)
@@ -136,7 +101,7 @@ export async function createBeaconView(
     renderer.setSize(host.clientWidth, host.clientHeight, false)
     // Read the responsive art direction from the visible fallback's layout.
     const plane = host.getBoundingClientRect()
-    const box = sign.getBoundingClientRect()
+    const box = sign.parentElement!.getBoundingClientRect()
     gateway.scale.set(
       (box.width / plane.width) * width,
       (box.height / plane.height) * height,
@@ -157,19 +122,6 @@ export async function createBeaconView(
   let frame = 0,
     previous = 0,
     elapsed = 0
-  function sway(mesh: Mesh, x: number, y: number, z: number, response: number) {
-    const phase = (x / width) * 4 + (y / height) * 2.5
-    const gust =
-      Math.sin(elapsed * 0.76 - phase) +
-      0.36 * Math.sin(elapsed * 1.13 - phase * 1.7)
-    const strength = MathUtils.smoothstep(elapsed, 0, 1.5) * response
-    mesh.position.set(
-      x + strength * 3.5 * gust,
-      y + strength * 1.15 * Math.sin(elapsed * 0.92 - phase),
-      z,
-    )
-    mesh.rotation.z = strength * 0.016 * gust
-  }
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
     if (now - previous < 1000 / 32) return
@@ -177,12 +129,26 @@ export async function createBeaconView(
     previous = now
     elapsed += dt
     air.uniforms.seconds.value = elapsed
-    sway(beacon, centerX, centerY, 0, 1)
-    // The heavier sign responds to the same wind with a shorter excursion.
-    sway(gateway, signCenter.x, signCenter.y, -lampWidth, 0.55)
-    const ease = 1 - Math.exp(-dt / 0.065)
-    beacon.rotation.y += (targetX - beacon.rotation.y) * ease
-    beacon.rotation.x += (targetY - beacon.rotation.x) * ease
+    const phase = (signCenter.x / width) * 4 + (signCenter.y / height) * 2.5
+    const gust =
+      Math.sin(elapsed * 0.76 - phase) +
+      0.36 * Math.sin(elapsed * 1.13 - phase * 1.7)
+    const strength = MathUtils.smoothstep(elapsed, 0, 1.5) * 0.55
+    const ease = 1 - Math.exp(-dt / 0.09)
+    gateway.rotation.y += (targetX - gateway.rotation.y) * ease
+    gateway.rotation.x += (targetY - gateway.rotation.x) * ease
+    gateway.rotation.z = strength * 0.016 * gust
+    // Combine the wind with a short drift toward the pointer. The button stays
+    // fixed while the artwork moves, so the hit target never chases the cursor.
+    gateway.position.set(
+      signCenter.x +
+        strength * 3.5 * gust +
+        gateway.rotation.y * gateway.scale.x * 0.1,
+      signCenter.y +
+        strength * 1.15 * Math.sin(elapsed * 0.92 - phase) +
+        gateway.rotation.x * gateway.scale.y * 0.1,
+      0,
+    )
     flight?.update()
     renderer.render(scene, camera)
     if (!canvas.hasAttribute('data-gateway-ready'))
@@ -191,7 +157,7 @@ export async function createBeaconView(
   return {
     aim(x, y) {
       targetX = x * 0.34
-      targetY = y * 0.18
+      targetY = -y * 0.18
     },
     setActive(active) {
       if (active && !frame) {
@@ -214,14 +180,11 @@ export async function createBeaconView(
       window.removeEventListener('resize', resize)
       background.geometry.dispose()
       air.dispose()
-      lamp.dispose()
-      material.dispose()
       gateway.geometry.dispose()
       gateway.material.dispose()
       signTexture.dispose()
       windMask.dispose()
       photograph.dispose()
-      texture.dispose()
       renderer.dispose()
       canvas.remove()
     },

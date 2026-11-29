@@ -19,13 +19,15 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         fetchpriority="high"
       />
     </picture>
-    <img
+    <button
       class="skyway-gateway"
-      src="/media/skyway/gateway.webp"
-      width="1075"
-      height="1050"
-      alt=""
-    />
+      type="button"
+      aria-label="Fly the DeLorean past the Hill Valley sign"
+      title="Fly the DeLorean"
+      disabled
+    >
+      <img src="/media/skyway/gateway.webp" width="1075" height="1050" alt="" />
+    </button>
     <span
       class="skyway-headlights"
       aria-hidden="true"
@@ -33,11 +35,6 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         '--wide-lane': cssLane(wideLane),
         '--portrait-lane': cssLane(portraitLane),
       }}></span>
-    <button
-      type="button"
-      class="skyway-lamp"
-      aria-label="Signal the skyway"
-      title="Signal the skyway"></button>
   </skyway-beacon>
 </div>
 
@@ -48,6 +45,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
 
     connectedCallback() {
       const button = this.querySelector('button')!
+      button.disabled = false
       const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
       const portrait = matchMedia('(orientation: portrait)')
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -95,7 +93,11 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       const tilt = (horizontal: number, vertical: number) => {
         x = horizontal
         y = vertical
-        view?.aim(x, y)
+        if (view) view.aim(x, y)
+        else {
+          button.style.setProperty('--gateway-yaw', `${x * 12}deg`)
+          button.style.setProperty('--gateway-pitch', `${-y * 7}deg`)
+        }
       }
       const observer = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting
@@ -140,11 +142,9 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
             animation.play()
           }
           button.dataset.signal = ''
-          tilt(0.9, -0.35)
           clearTimeout(timer)
           timer = window.setTimeout(() => {
             delete button.dataset.signal
-            tilt(0, 0)
           }, 850)
         },
         options,
@@ -156,6 +156,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       portrait.addEventListener('change', rebuild, options)
       reduced.addEventListener('change', rebuild, options)
       this.stop = () => {
+        button.disabled = true
         observer.disconnect()
         events.abort()
         clearTimeout(timer)
