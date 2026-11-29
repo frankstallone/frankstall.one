@@ -44,8 +44,8 @@
 
 .skyway-gateway {
   position: absolute;
-  left: 68.8%;
-  top: max(7%, calc((100% - 100svh) / 2 + clamp(4rem, 8svh, 7rem)));
+  left: max(64%, calc(100% - 46vw));
+  top: max(15%, calc((100% - 100svh) / 2 + max(4.5rem, 15svh)));
   width: min(22.5%, 41svh);
   padding: 0;
   border: 0;
@@ -246,9 +246,12 @@
   }
 
   .skyway-gateway {
-    left: 50%;
-    top: 8.1%;
-    width: 37%;
+    /* The photograph is right-aligned. Allow for its vertical crop so the
+       gateway sits between the navigation and headline across portrait sizes. */
+    left: auto;
+    right: 19vw;
+    top: calc((100% - 100svh) / 2 + clamp(4rem, 32svh - 7.5rem, 16svh));
+    width: min(35%, 54vw);
   }
 
   .skyway-headlights {
