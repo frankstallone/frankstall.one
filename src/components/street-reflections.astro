@@ -38,7 +38,7 @@
           view = ready
           view.setActive(active())
         } catch {
-          // The underlying photograph is the same texture as the shader input.
+          // The panorama already includes the photographed trees and road.
         }
       }
       reduced.addEventListener('change', sync, { signal: events.signal })

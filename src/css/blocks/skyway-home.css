@@ -72,8 +72,8 @@
         no-repeat;
     }
 
-    /* The bottom 1080 rows of the 1688px panorama are the street photo.
-       Put its reflected light in that same coordinate system during the pan. */
+    /* Register the 3D trees and road reflections to the street photograph
+       at the bottom of the panorama so they follow the camera together. */
     .panorama-road {
       display: block;
       position: absolute;

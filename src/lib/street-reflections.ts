@@ -1,69 +1,39 @@
 import {
+  DirectionalLight,
+  HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  Shape,
+  ShapeGeometry,
   SRGBColorSpace,
   TextureLoader,
   Vector2,
   WebGLRenderer,
 } from 'three'
+import { createStreetTrees } from './street-trees'
 
-// The tree and the wet road belong to the same photograph. Moving their
-// original pixels keeps both registered as the camera descends to the street.
-const fragmentShader = `
+const streetWidth = 1600
+const streetHeight = 900
+// The partial street-tree-plate texture uses the same photograph coordinates.
+const cleanPlate = { left: 228, top: 112, width: 746, height: 360 }
+
+const roadFragment = `
   uniform sampler2D plate;
   uniform vec2 crop;
+  uniform vec2 streetSize;
   uniform float seconds;
   varying vec2 viewUV;
-  const vec2 streetSize = vec2(1600., 900.);
-  float crown(vec2 point, vec2 center, vec2 radius) {
-    return 1. - smoothstep(.72, 1., length((point-center)/radius));
-  }
-  vec2 leafDrift(vec2 uv) {
-    // Positions use the original street photograph's top-left pixel grid.
-    vec2 p = vec2(uv.x, 1.-uv.y) * streetSize;
-    vec2 drift = vec2(0.);
-    if (p.x > 235. && p.x < 540. && p.y > 105. && p.y < 397.) {
-      float leaves = max(
-        max(crown(p, vec2(317.,174.), vec2(72.,61.)), crown(p, vec2(402.,222.), vec2(81.,50.))),
-        max(crown(p, vec2(432.,279.), vec2(90.,57.)), crown(p, vec2(448.,345.), vec2(86.,55.)))
-      );
-      // The roof is in front of the branches. Pin its cornice and the trunk.
-      leaves *= smoothstep(0.,9., max(p.x-312., .68*p.x+20.-p.y))
-              * (1.-smoothstep(368.,393.,p.y));
-      float gust = sin(seconds*1.03-.003*p.x) + .39*sin(seconds*1.72-.008*p.y);
-      float flutter = sin(seconds*2.8+.054*p.x-.043*p.y);
-      drift = leaves * vec2((448.-p.y)*.025*gust + 1.4*flutter,
-                            (p.x-290.)*.012*gust + .85*flutter);
-    } else if (p.y > 422. && p.y < 464. &&
-               ((p.x > 609. && p.x < 669.) || (p.x > 912. && p.x < 962.))) {
-      // On phones these two street trees frame the distant end of the lane.
-      bool byStorefront = p.x < 700.;
-      vec2 center = byStorefront ? vec2(638.,449.) : vec2(937.,441.);
-      vec2 radius = byStorefront ? vec2(29.,25.) : vec2(23.,18.);
-      float foot = byStorefront ? 463. : 456.;
-      float leaves = crown(p, center, radius) * (1.-smoothstep(foot-8.,foot,p.y));
-      if (byStorefront)
-        leaves *= smoothstep(0.,3., max(p.x-628., .55*p.x+99.-p.y));
-      float sway = sin(seconds*1.07 - (byStorefront ? 1.4 : .6)) + .3*sin(seconds*2.1);
-      drift = leaves * vec2((foot-p.y)*.095*sway, .36*sin(seconds*2.7+p.x*.24));
-    }
-    return drift * vec2(1.,-1.) / streetSize;
-  }
+
   void main() {
     vec2 uv = (viewUV - 0.5) * crop + 0.5;
     float depth = 1.0 - uv.y;
     float curb = 0.50 + abs(uv.x - 0.50) * 0.33;
     float road = smoothstep(curb + 0.025, curb + 0.16, depth);
-    if (road < .001) {
-      vec2 drift = leafDrift(uv) * smoothstep(0.,1.2,seconds);
-      if (dot(drift,drift) < 1.e-12) discard;
-      gl_FragColor = vec4(texture2D(plate, uv-drift).rgb, 1.);
-      #include <colorspace_fragment>
-      return;
-    }
+    if (road < .001) discard;
     vec3 base = texture2D(plate, uv).rgb;
     float glint = smoothstep(0.012, 0.17, dot(base, vec3(0.23, 0.65, 0.12)));
     float a = uv.y * 250.0 + 1.6 * sin(uv.x * 51.0) + seconds * 1.12;
@@ -74,82 +44,195 @@ const fragmentShader = `
     #include <colorspace_fragment>
   }`
 
-export async function createStreetReflections(host: HTMLElement) {
-  const texture = await new TextureLoader().loadAsync(
-    '/media/skyway/street.webp',
-  )
-  texture.colorSpace = SRGBColorSpace
-  const canvas = document.createElement('canvas')
-  let renderer: WebGLRenderer
-  try {
-    renderer = new WebGLRenderer({
-      canvas,
-      alpha: true,
-      powerPreference: 'low-power',
-    })
-  } catch (error) {
-    texture.dispose()
-    throw error
-  }
+// The foreground brickwork and curb stay in the photograph. Trace their
+// edges in depth so the branches can pass behind them as they move.
+const occlusionPaths = [
+  [
+    [210, 163],
+    [310, 233],
+    [309, 248],
+    [302, 259],
+    [295, 285],
+    [293, 312],
+    [287, 331],
+    [282, 448],
+    [210, 461],
+  ],
+  [
+    [210, 453],
+    [282, 448],
+    [345, 450],
+    [429, 452],
+    [497, 457],
+    [627, 462],
+    [940, 459],
+    [980, 461],
+    [980, 485],
+    [210, 485],
+  ],
+  [
+    [589, 421],
+    [625, 440],
+    [630, 461],
+    [589, 464],
+  ],
+]
 
-  const { width, height } = texture.image
-  const material = new ShaderMaterial({
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      plate: { value: texture },
-      crop: { value: new Vector2() },
-      seconds: { value: 0 },
-    },
-    vertexShader: `varying vec2 viewUV;
-      void main() { viewUV = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-    fragmentShader,
+export async function createStreetReflections(host: HTMLElement) {
+  const canvas = document.createElement('canvas')
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    powerPreference: 'low-power',
   })
-  const geometry = new PlaneGeometry(2, 2)
+  const loader = new TextureLoader()
+  const [texture, patchTexture] = await Promise.all([
+    loader.loadAsync('/media/skyway/street.webp'),
+    loader.loadAsync('/media/skyway/street-tree-plate.webp'),
+  ]).catch((error) => {
+    renderer.dispose()
+    throw error
+  })
+  texture.colorSpace = patchTexture.colorSpace = SRGBColorSpace
+
   const scene = new Scene()
-  scene.add(new Mesh(geometry, material))
-  const camera = new OrthographicCamera()
+  const camera = new OrthographicCamera(
+    0,
+    streetWidth,
+    0,
+    -streetHeight,
+    1,
+    420,
+  )
+  camera.position.z = 200
+
+  const patch = new Mesh(
+    new PlaneGeometry(cleanPlate.width, cleanPlate.height),
+    new MeshBasicMaterial({
+      map: patchTexture,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  patch.position.set(
+    cleanPlate.left + cleanPlate.width / 2,
+    -(cleanPlate.top + cleanPlate.height / 2),
+    -100,
+  )
+  scene.add(patch)
+
+  const depth = new MeshBasicMaterial({ colorWrite: false })
+  const occluders = occlusionPaths.map((path) => {
+    const shape = new Shape(path.map(([x, y]) => new Vector2(x, -y)))
+    const mesh = new Mesh(new ShapeGeometry(shape), depth)
+    mesh.position.z = 100
+    mesh.renderOrder = -1
+    scene.add(mesh)
+    return mesh
+  })
+
+  const trees = createStreetTrees()
+  const fill = new HemisphereLight(0xa9c9eb, 0x5d4432, 0.65)
+  const dusk = new DirectionalLight(0xffc088, 2.3)
+  dusk.position.set(540, -220, 210)
+  dusk.target.position.set(340, -280, 0)
+  scene.add(trees.group, fill, dusk, dusk.target)
+
+  const crop = new Vector2()
+  const clock = { value: 0 }
+  const road = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        plate: { value: texture },
+        crop: { value: crop },
+        seconds: clock,
+        streetSize: { value: new Vector2(streetWidth, streetHeight) },
+      },
+      vertexShader: `varying vec2 viewUV;
+        void main() { viewUV = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: roadFragment,
+    }),
+  )
+  road.frustumCulled = false
+  road.renderOrder = 1
+  scene.add(road)
+
   function resize() {
-    const w = host.clientWidth,
-      h = host.clientHeight
+    const w = host.clientWidth
+    const h = host.clientHeight
     if (!w || !h) return
-    const ratio = w / h / (width / height)
-    material.uniforms.crop.value.set(Math.min(1, ratio), Math.min(1, 1 / ratio))
-    // Render the foliage at the displayed photograph's available detail.
-    renderer.setPixelRatio(
-      Math.min(devicePixelRatio, (width * material.uniforms.crop.value.x) / w),
+    const ratio = w / h / (streetWidth / streetHeight)
+    crop.set(Math.min(1, ratio), Math.min(1, 1 / ratio))
+    // Match the CSS background's center-cover crop on landscape and portrait.
+    camera.left = ((1 - crop.x) * streetWidth) / 2
+    camera.right = streetWidth - camera.left
+    camera.top = ((crop.y - 1) * streetHeight) / 2
+    camera.bottom = -streetHeight - camera.top
+    camera.updateProjectionMatrix()
+    renderer.setDrawingBufferSize(
+      w,
+      h,
+      Math.min(devicePixelRatio, 2, (texture.image.width * crop.x) / w),
     )
-    renderer.setSize(w, h, false)
   }
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
-  host.append(canvas)
-  let frame = 0,
-    previous = 0
+  let active = false
+  let frame = 0
+  let previous = 0
+
   function paint(time: number) {
     frame = requestAnimationFrame(paint)
-    if (time - previous < 1000 / 24) return
-    material.uniforms.seconds.value += Math.min((time - previous) / 1000, 0.1)
+    if (time - previous < 1000 / 32) return
+    clock.value += Math.min((time - previous) / 1000, 0.1)
     previous = time
+    trees.update(clock.value)
     renderer.render(scene, camera)
+    if (!canvas.isConnected) host.append(canvas)
   }
+
+  function stop() {
+    cancelAnimationFrame(frame)
+    frame = 0
+  }
+
+  function start() {
+    if (frame || renderer.getContext().isContextLost()) return
+    previous = performance.now() - 1000 / 32
+    frame = requestAnimationFrame(paint)
+  }
+
+  canvas.addEventListener('webglcontextlost', () => {
+    stop()
+    canvas.remove()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (active) start()
+  })
+
   return {
-    setActive(active: boolean) {
-      if (active && !frame) {
-        previous = performance.now()
-        frame = requestAnimationFrame(paint)
-      } else if (!active) {
-        cancelAnimationFrame(frame)
-        frame = 0
-      }
+    setActive(wanted: boolean) {
+      active = wanted
+      if (active) start()
+      else stop()
     },
     dispose() {
-      cancelAnimationFrame(frame)
+      stop()
       observer.disconnect()
-      geometry.dispose()
-      material.dispose()
+      for (const occluder of occluders) occluder.geometry.dispose()
+      depth.dispose()
+      trees.dispose()
+      road.geometry.dispose()
+      road.material.dispose()
+      patch.geometry.dispose()
+      patch.material.dispose()
+      patchTexture.dispose()
       texture.dispose()
       renderer.dispose()
       canvas.remove()
