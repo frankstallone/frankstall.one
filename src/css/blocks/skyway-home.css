@@ -20,7 +20,13 @@
 .street-plate {
   position: absolute;
   inset: 0;
-  background: url('/media/skyway/street.webp') center / cover no-repeat;
+}
+
+.street-plate,
+.street-plate::before {
+  background:
+    url('/media/skyway/street-horizon.webp') center / cover no-repeat,
+    url('/media/skyway/street.webp') center / cover no-repeat;
 }
 
 .panorama-road {
@@ -72,14 +78,16 @@
         no-repeat;
     }
 
-    /* The bottom 1080 rows of the 1688px panorama are the street photo.
-       Put its reflected light in that same coordinate system during the pan. */
+    /* Register the 3D trees and road reflections to the street photograph
+       at the bottom of the panorama so they follow the camera together. */
     .panorama-road {
       display: block;
       position: absolute;
       inset: auto 0 0;
       aspect-ratio: 16 / 9;
       pointer-events: none;
+      background: url('/media/skyway/street-horizon.webp') center / cover
+        no-repeat;
     }
 
     .live-skyway .skyway-frame {
@@ -629,7 +637,6 @@
     position: absolute;
     inset: auto 0 0;
     block-size: var(--road-height);
-    background: url('/media/skyway/street.webp') center / cover no-repeat;
     mask-image: linear-gradient(transparent, black 17%);
   }
 
@@ -647,7 +654,9 @@
       }
       .panorama-road {
         aspect-ratio: 1008 / 1032;
-        background: url('/media/skyway/street.webp') center / cover no-repeat;
+        background-image:
+          url('/media/skyway/street-horizon.webp'),
+          url('/media/skyway/street.webp');
       }
       .live-skyway .skyway-frame {
         inset: 0 0 auto;
