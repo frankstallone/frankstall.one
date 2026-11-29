@@ -1,6 +1,6 @@
 # DeLorean time jump
 
-The [overhead flyover storyboard](overhead-pass/README.md) explores the next pass. The DeLorean follows the beacon curve, accelerates over a street-level observer, and disappears after its tail clears the top of the frame.
+The [15-slide overhead flyover storyboard](overhead-pass/README.md) explores the next pass. The DeLorean follows the beacons, charges as it climbs, and crosses above the lens with both tire fires lit. It accelerates along the direction of its nose until the tail clears the frame.
 
 ![Four Seedream frames show the same Hill Valley sky during a head-on approach, electrical charge, white flash and twin tire flames.](storyboard.webp)
 
