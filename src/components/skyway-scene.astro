@@ -6,7 +6,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
   <skyway-beacon class="skyway-plane">
     <picture aria-hidden="true">
       <source
-        media="(width < 47.5rem) and (orientation: portrait)"
+        media="(orientation: portrait)"
         srcset="/media/skyway/beacons-portrait.webp"
       />
       <img
@@ -19,6 +19,15 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         fetchpriority="high"
       />
     </picture>
+    <button
+      class="skyway-gateway"
+      type="button"
+      aria-label="Fly the DeLorean past the Hill Valley sign"
+      title="Fly the DeLorean"
+      disabled
+    >
+      <img src="/media/skyway/gateway.webp" width="1075" height="1050" alt="" />
+    </button>
     <span
       class="skyway-headlights"
       aria-hidden="true"
@@ -26,11 +35,6 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         '--wide-lane': cssLane(wideLane),
         '--portrait-lane': cssLane(portraitLane),
       }}></span>
-    <button
-      type="button"
-      class="skyway-lamp"
-      aria-label="Signal the skyway"
-      title="Signal the skyway"></button>
   </skyway-beacon>
 </div>
 
@@ -41,10 +45,9 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
 
     connectedCallback() {
       const button = this.querySelector('button')!
+      button.disabled = false
       const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
-      const portrait = matchMedia(
-        '(width < 47.5rem) and (orientation: portrait)',
-      )
+      const portrait = matchMedia('(orientation: portrait)')
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
       const options = { signal: events.signal }
@@ -64,11 +67,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         x = y = 0
       }
 
-      const active = () =>
-        visible &&
-        !document.hidden &&
-        !reduced.matches &&
-        getComputedStyle(this).visibility !== 'hidden'
+      const active = () => visible && !document.hidden && !reduced.matches
       const sync = async () => {
         if (view) return view.setActive(active())
         if (attempted || !active()) return
@@ -90,29 +89,17 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       const tilt = (horizontal: number, vertical: number) => {
         x = horizontal
         y = vertical
-        view?.aim(x, y)
+        if (view) view.aim(x, y)
+        else {
+          button.style.setProperty('--gateway-yaw', `${x * 12}deg`)
+          button.style.setProperty('--gateway-pitch', `${-y * 7}deg`)
+        }
       }
       const observer = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting
         void sync()
       })
       observer.observe(this)
-      // The sticky camera remains in the viewport after the sky fades. Pause
-      // the flight at that boundary and wake it when the reader scrolls back.
-      const camera = this.closest('.live-skyway')
-      for (const event of [
-        'animationstart',
-        'animationend',
-        'animationcancel',
-      ]) {
-        camera?.addEventListener(
-          event,
-          (e) => {
-            if (e.target === camera) void sync()
-          },
-          options,
-        )
-      }
       document.addEventListener('visibilitychange', sync, options)
       button.addEventListener(
         'pointermove',
@@ -135,11 +122,9 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
             animation.play()
           }
           button.dataset.signal = ''
-          tilt(0.9, -0.35)
           clearTimeout(timer)
           timer = window.setTimeout(() => {
             delete button.dataset.signal
-            tilt(0, 0)
           }, 850)
         },
         options,
@@ -151,6 +136,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       portrait.addEventListener('change', rebuild, options)
       reduced.addEventListener('change', rebuild, options)
       this.stop = () => {
+        button.disabled = true
         observer.disconnect()
         events.abort()
         clearTimeout(timer)

@@ -1,10 +1,14 @@
 ---
 import Header from './Header.astro'
 import SkywayScene from './skyway-scene.astro'
+import StreetReflections from './street-reflections.astro'
 ---
 
 <div id="hero" class="home-hero">
-  <div class="live-skyway"><SkywayScene /></div>
+  <div class="live-skyway">
+    <div class="panorama-road" aria-hidden="true"><StreetReflections /></div>
+    <SkywayScene />
+  </div>
   <Header />
   <div class="wrapper home-intro">
     <div class="home-intro-copy">

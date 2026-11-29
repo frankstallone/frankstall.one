@@ -4,7 +4,6 @@ import ContactBook from '@components/ContactBook.astro'
 import Footer from '@components/Footer.astro'
 import Head from '@components/Head.astro'
 import HomeHero from '@components/HomeHero.astro'
-import StreetReflections from '@components/street-reflections.astro'
 import type { Header } from '@types'
 import '../css/blocks/skyway-home.css'
 
@@ -20,7 +19,7 @@ const { meta } = Astro.props
     <a href="#main" class="sr-only sr-only-focusable">Skip to content</a>
     <main class="street-story">
       <div class="street-camera" aria-hidden="true">
-        <StreetReflections />
+        <div class="street-plate"></div>
       </div>
       <div class="skyway-opening"><HomeHero /></div>
       <div class="paper-pages">

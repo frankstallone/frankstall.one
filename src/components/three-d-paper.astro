@@ -44,18 +44,17 @@ const { variant } = Astro.props
 
       const draw = (now: number) => {
         frame = 0
-        if (!paper || lost || !near || document.hidden || !motion.matches)
-          return
+        if (!paper || lost || !near || document.hidden) return
         const bounds = canvas.getBoundingClientRect()
         const progress = Math.min(1, Math.max(0, 1 - bounds.top / innerHeight))
         const elapsed = Math.min(1, (now - liftStarted) / 260)
         lift = targetLift + (fromLift - targetLift) * (1 - elapsed) ** 3
-        paper.paint(progress, lift)
-        if (elapsed < 1 && fromLift !== targetLift) queue()
+        paper.paint(motion.matches ? progress : 1, motion.matches ? lift : 0)
+        if (motion.matches && elapsed < 1 && fromLift !== targetLift) queue()
         this.dataset.rendered = ''
       }
       const queue = () => {
-        if (paper && near && motion.matches && !frame && !document.hidden) {
+        if (paper && near && !frame && !document.hidden) {
           frame = requestAnimationFrame(draw)
         }
       }
@@ -95,19 +94,21 @@ const { variant } = Astro.props
       }
 
       const update = async () => {
-        if (!motion.matches) {
-          setLift(0)
-          delete this.dataset.rendered
-          return
-        }
+        if (!motion.matches) setLift(0)
         if (near && !document.hidden && !paper && !loading && !failed) {
           loading = true
           try {
             const source = '/media/skyway/original-paper.js'
             const { mountNewsprint } = await import(/* @vite-ignore */ source)
-            if (signal.aborted || !near || !motion.matches || document.hidden)
-              return
-            paper = mountNewsprint(canvas) as Paper
+            if (signal.aborted || !near || document.hidden) return
+            const stories = Array.from(
+              sheet.querySelectorAll('.news-stories article'),
+              (article) => ({
+                title: article.querySelector('h3')?.textContent?.trim() ?? '',
+                copy: article.querySelector('p')?.textContent?.trim() ?? '',
+              }),
+            )
+            paper = mountNewsprint(canvas, stories) as Paper
             resize()
           } catch {
             // WebGL or the module can be unavailable. The CSS sheet stays visible.
@@ -119,15 +120,21 @@ const { variant } = Astro.props
         queue()
       }
 
+      const onScroll = () => {
+        if (motion.matches) queue()
+      }
       const visibility = new IntersectionObserver(
         ([entry]) => {
           near = entry.isIntersecting
           if (near) {
-            window.addEventListener('scroll', queue, { passive: true, signal })
+            window.addEventListener('scroll', onScroll, {
+              passive: true,
+              signal,
+            })
             update()
           } else {
             setLift(0)
-            window.removeEventListener('scroll', queue)
+            window.removeEventListener('scroll', onScroll)
           }
         },
         { rootMargin: '160px' },

@@ -22,11 +22,16 @@
 .contact-brand {
   display: inline-flex;
   align-items: center;
+  gap: 0.5em;
+  color: inherit;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.04em;
   min-block-size: 44px;
   margin-block-start: var(--spacing-2xs);
 }
 
-.contact-brand img {
+.contact-brand svg {
+  inline-size: 1.2em;
   block-size: auto;
 }
 

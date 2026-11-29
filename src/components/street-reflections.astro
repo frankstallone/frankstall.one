@@ -19,49 +19,28 @@
   class StreetReflections extends HTMLElement {
     private stop?: () => void
     connectedCallback() {
-      const pages = this.closest('main')?.querySelector('.paper-pages')
-      if (!pages) return
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-      const portrait = matchMedia(
-        '(width < 47.5rem) and (orientation: portrait)',
-      )
       const events = new AbortController()
       let view: Awaited<ReturnType<typeof createStreetReflections>> | undefined
       let wanted = false,
-        attempted = false,
-        generation = 0
+        attempted = false
       const active = () => wanted && !reduced.matches && !document.hidden
       const sync = async () => {
         if (view) return view.setActive(active())
         if (attempted || !active()) return
         attempted = true
-        const version = generation
         try {
           const { createStreetReflections } =
             await import('../lib/street-reflections')
-          if (version !== generation) return
-          const ready = await createStreetReflections(this, portrait.matches)
-          if (version !== generation) return ready.dispose()
+          if (events.signal.aborted) return
+          const ready = await createStreetReflections(this)
+          if (events.signal.aborted) return ready.dispose()
           view = ready
           view.setActive(active())
         } catch {
           // The underlying photograph is the same texture as the shader input.
         }
       }
-      const reset = () => {
-        generation++
-        view?.dispose()
-        view = undefined
-        attempted = false
-      }
-      portrait.addEventListener(
-        'change',
-        () => {
-          reset()
-          void sync()
-        },
-        { signal: events.signal },
-      )
       reduced.addEventListener('change', sync, { signal: events.signal })
       document.addEventListener('visibilitychange', sync, {
         signal: events.signal,
@@ -70,11 +49,11 @@
         wanted = entry.isIntersecting
         void sync()
       })
-      observer.observe(pages)
+      observer.observe(this)
       this.stop = () => {
         events.abort()
         observer.disconnect()
-        reset()
+        view?.dispose()
       }
     }
     disconnectedCallback() {
