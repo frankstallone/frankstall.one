@@ -59,7 +59,11 @@ it.each([false, true])(
     const heading = new Vector3(0, 0, 1).applyQuaternion(start.rotation)
     let previous = start
     let distance = 0
-    for (let i = 1; i <= 42; i++) {
+    for (
+      let i = 1;
+      i <= Math.round((exitSeconds - straightenSeconds) * 100);
+      i++
+    ) {
       const frame = sampleFlight(portrait, straightenSeconds + i / 100)
       expect(frame.rotation.angleTo(start.rotation)).toBeLessThan(1e-6)
       const delta = frame.position.clone().sub(previous.position)

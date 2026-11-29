@@ -22,12 +22,13 @@ function lampKeyframes(portrait: boolean) {
     <picture aria-hidden="true">
       <source
         media="(orientation: portrait)"
-        srcset="/media/skyway/beacons-portrait.webp"
+        srcset="/media/skyway/beacons-portrait.webp 1008w, /media/skyway/beacons-portrait-1744.webp 1744w"
+        sizes="(min-aspect-ratio: 1008/1351) 100vw, 74.62svh"
       />
       <img
         src="/media/skyway/beacons-wide.webp"
-        srcset="/media/skyway/beacons-wide.webp 1280w, /media/skyway/beacons-wide-2k.webp 2048w"
-        sizes="100vw"
+        srcset="/media/skyway/beacons-wide.webp 1280w, /media/skyway/beacons-wide-2k.webp 2048w, /media/skyway/beacons-wide-2688.webp 2688w"
+        sizes="(min-aspect-ratio: 2048/1159) 100vw, 176.71svh"
         width="2048"
         height="1159"
         alt=""

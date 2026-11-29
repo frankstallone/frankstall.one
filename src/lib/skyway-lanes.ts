@@ -1,4 +1,5 @@
 import {
+  Curve,
   MathUtils,
   Matrix4,
   Quaternion,
@@ -20,8 +21,8 @@ type Point = [number, number]
 export const flightSeconds = 7
 export const ignitionSeconds = 2.84
 export const crossingSeconds = 2.9
-export const exitSeconds = 3.23
-export const flashSeconds = 3.25
+export const exitSeconds = 3.11
+export const flashSeconds = 3.13
 
 export type FlightSample = CarPose & {
   center: Point
@@ -44,7 +45,6 @@ type Storyboard = {
   crossSpan: number
   crossAngle: number
   closingRate: number
-  distantWidth: number
   crossingWidth: number
 }
 
@@ -68,7 +68,6 @@ const wide: Storyboard = {
   crossSpan: 0.107,
   crossAngle: 0.64,
   closingRate: 0.8,
-  distantWidth: 0.03,
   crossingWidth: 0.34,
 }
 
@@ -90,19 +89,7 @@ const phone: Storyboard = {
   crossSpan: 0.183,
   crossAngle: 0.56,
   closingRate: 0.85,
-  distantWidth: 0.046,
   crossingWidth: 0.56,
-}
-
-function smoothstep(start: number, end: number, seconds: number) {
-  const t = Math.max(0, Math.min(1, (seconds - start) / (end - start)))
-  return t * t * (3 - 2 * t)
-}
-
-// Normalized perspective travel with a prescribed end speed relative to
-// average speed. Equal time steps cover more distance as the camera gets closer.
-function perspectiveTravel(u: number, speedRatio: number) {
-  return u / (1 + (speedRatio - 1) * (1 - u))
 }
 
 // Calibrate one rigid overhead pass to the rear axle's two board positions.
@@ -184,125 +171,157 @@ function buildPass(board: Storyboard) {
         height + bodyCenter.y,
         z + bodyCenter.z,
       ),
-      width: (board.crossingWidth * depth) / -z,
+      width:
+        (board.crossingWidth * (depth - bodyCenter.z)) / -(z + bodyCenter.z),
       position: position.add(drawOrigin),
       rotation,
     }
   }
 }
 
-function buildApproach(board: Storyboard, pass: ReturnType<typeof buildPass>) {
-  const lock = pass(straightenSeconds).center
-  const future = pass(straightenSeconds + 0.001).center
-  const tangent = new Vector2(
-    (future[0] - lock[0]) * board.aspect,
-    future[1] - lock[1],
-  )
-  const lampCenters = board.lamps.map(
-    ([x, y]) => new Vector2(x * board.aspect, y),
-  )
-  const end = new Vector2(lock[0] * board.aspect, lock[1])
-  const leadIn = end.distanceTo(lampCenters[lampCenters.length - 1]) * 0.4
-  const curve = new SplineCurve([
-    ...lampCenters,
-    end.clone().addScaledVector(tangent, -leadIn / tangent.length()),
-    end,
-  ])
-  const subdivisions = 64
-  curve.arcLengthDivisions = (curve.points.length - 1) * subdivisions
-  const length = curve.getLength()
-  const lockSpeed = tangent.length() / 0.001
-  const speedRatio = (lockSpeed * straightenSeconds) / length
+// Three's arc-length table parameterizes the measured 3D route by meters.
+class ApproachPath extends Curve<Vector3> {
+  constructor(private readonly poseAt: (progress: number) => CarPose) {
+    super()
+  }
 
-  // A steady distant approach plus perspective growth. Choosing the
-  // denominator from the exit velocity makes both speeds equal at the join.
-  const perspective = 0.55
-  const perspectiveSpeed = 1 + (speedRatio - 1) / perspective
-  return (seconds: number) => {
-    const u = seconds / straightenSeconds
-    const distance =
-      (1 - perspective) * u +
-      perspective * perspectiveTravel(u, perspectiveSpeed)
-    const position = curve.getPointAt(distance)
-    // Look a short distance either side of the car so the chassis anticipates
-    // the tight portrait bend instead of snapping between individual lamps.
-    const course = curve
-      .getPointAt(Math.min(1, distance + 0.125))
-      .sub(curve.getPointAt(Math.max(0, distance - 0.065)))
-      .normalize()
-    return {
-      center: [position.x / board.aspect, position.y] as Point,
-      turn: MathUtils.clamp(0.5 + course.x / 1.56, 0, 1),
-    }
+  getPoint(progress: number) {
+    return this.poseAt(progress).position
   }
 }
 
 function buildRoute(board: Storyboard) {
   const pass = buildPass(board)
-  const approach = buildApproach(board, pass)
-  const magnification = board.crossingWidth / board.distantWidth
-  const growth =
-    (pass(crossingSeconds + 0.001).width -
-      pass(crossingSeconds - 0.001).width) /
-    (0.002 * board.crossingWidth)
-  const ratio = (growth * crossingSeconds) / Math.log(magnification)
+  const lock = pass(straightenSeconds)
+  const next = pass(straightenSeconds + 0.001)
+  const tangent = new Vector2(
+    (next.center[0] - lock.center[0]) * board.aspect,
+    next.center[1] - lock.center[1],
+  )
+  const lamps = board.lamps.map(([x, y]) => new Vector2(x * board.aspect, y))
+  const end = new Vector2(lock.center[0] * board.aspect, lock.center[1])
+  const leadIn = end.distanceTo(lamps[lamps.length - 1]) * 0.4
+  const screenPath = new SplineCurve([
+    ...lamps,
+    end.clone().addScaledVector(tangent, -leadIn / tangent.length()),
+    end,
+  ])
+  screenPath.arcLengthDivisions = (screenPath.points.length - 1) * 64
+  const screenLength = screenPath.getLength()
+  const lastLamp =
+    screenPath.getLengths()[(lamps.length - 1) * 64] / screenLength
+  const halfHeight = Math.tan(MathUtils.degToRad(flightFov / 2))
+  const halfWidth = halfHeight * board.photoAspect
+  const bodyOffset = new Vector3(0, bodyCenterHeight, 0).applyQuaternion(
+    lock.rotation,
+  )
+  const endDepth = -(lock.position.z + bodyOffset.z)
+  const depthSpeed = (next.position.z - lock.position.z) / 0.001
+  const endSpeed = next.position.distanceTo(lock.position) / 0.001
+  const startDepth = endDepth + depthSpeed * straightenSeconds * 0.7
+
+  // A smoothly varying inverse depth lifts the beacon curve off the photo.
+  // Match its tangent in three dimensions where it joins the overhead line.
+  const depthRange = 1 / endDepth - 1 / startDepth
+  const screenSpeed = tangent.length() / (0.001 * screenLength)
+  const depthSlope = depthSpeed / (endDepth ** 2 * screenSpeed * depthRange)
+  const bankedPose = createApproachPose()
+  function poseAt(q: number) {
+    const point = screenPath.getPointAt(q)
+    const course = screenPath
+      .getPointAt(Math.min(1, q + 0.21))
+      .sub(screenPath.getPointAt(Math.max(0, q - 0.17)))
+      .normalize()
+    const turn = MathUtils.clamp(0.5 + course.x / 1.56, 0, 1)
+    const depthFraction = q / (1 + (depthSlope - 1) * (1 - q))
+    const depth = 1 / (1 / startDepth + depthRange * depthFraction)
+    const photoX = (point.x / board.aspect - board.photoLeft) / board.photoWidth
+    const center = new Vector3(
+      (2 * photoX - 1) * halfWidth,
+      (1 - 2 * point.y) * halfHeight,
+      -1,
+    ).multiplyScalar(depth)
+    const pose = bankedPose(
+      center,
+      turn,
+      MathUtils.smoothstep(q, lastLamp - 0.24, lastLamp),
+      MathUtils.smootherstep(q, lastLamp - 0.3, 1),
+      lock.rotation,
+    )
+    return {
+      ...pose,
+      center: [photoX, point.y] as Point,
+      turn,
+      width: (lock.width * endDepth) / (board.photoWidth * depth),
+    }
+  }
+  const path = new ApproachPath(poseAt)
+  path.arcLengthDivisions = 1024
+  const length = path.getLength()
+  // Integrate constant forward acceleration over the run-up. Set the
+  // terminal speed from the straight pass so ignition never brakes the car.
+  const accelerationShare = (endSpeed * straightenSeconds) / length - 1
   return {
     pass,
-    approach,
-    pose: createApproachPose(board.photoAspect),
-    width: (seconds: number) =>
-      board.distantWidth *
-      magnification ** perspectiveTravel(seconds / crossingSeconds, ratio),
+    approach(seconds: number) {
+      const u = seconds / straightenSeconds
+      const traveled = u * (1 - accelerationShare + accelerationShare * u)
+      return poseAt(path.getUtoTmapping(0, traveled * length))
+    },
   }
 }
 
 const wideRoute = buildRoute(wide)
 const phoneRoute = buildRoute(phone)
 
-// All returned coordinates are photograph UV with the origin at the top left.
-// The plane, the fallback headlamps and the tire-fire shader share this sample.
+// The model, fallback headlights and tire fire use the same perspective projection.
 export function sampleFlight(portrait: boolean, seconds: number): FlightSample {
   const board = portrait ? phone : wide
   const t = Math.max(0, seconds)
   const route = portrait ? phoneRoute : wideRoute
-  const pass = route.pass(Math.max(2.42, t))
-  const approach = t < straightenSeconds ? route.approach(t) : null
-  const turn = approach?.turn ?? 1
-  const width = t <= crossingSeconds ? route.width(t) : pass.width
-  const center = approach?.center ?? pass.center
-  const toPhoto = ([x, y]: Point): Point => [
+  const halfHeight = Math.tan(MathUtils.degToRad(flightFov / 2))
+  const halfWidth = halfHeight * board.photoAspect
+  const charge = MathUtils.smoothstep(t, 2.42, crossingSeconds)
+  const photo = ([x, y]: Point): Point => [
     (x - board.photoLeft) / board.photoWidth,
     y,
   ]
-  const photoCenter = toPhoto(center)
-  const photoWidth = width / board.photoWidth
-  const pose = approach
-    ? route.pose(photoCenter, photoWidth, turn, t, pass)
-    : pass
-  const halfHeight = Math.tan(MathUtils.degToRad(flightFov / 2))
-  function axle(x: number, z: number): Point {
-    const v = new Vector3(x, hoverAxles.height, z)
+  if (t >= straightenSeconds) {
+    const pass = route.pass(t)
+    return {
+      position: pass.position,
+      rotation: pass.rotation,
+      center: photo(pass.center),
+      turn: 1,
+      charge,
+      width: pass.width / board.photoWidth,
+      rear: photo(pass.rear),
+      front: photo(pass.front),
+      wheels: [photo(pass.wheels[0]), photo(pass.wheels[1])],
+    }
+  }
+  const pose = route.approach(t)
+  const axle = new Vector3()
+  function project(x: number, z: number): Point {
+    axle
+      .set(x, hoverAxles.height, z)
       .applyQuaternion(pose.rotation)
       .add(pose.position)
     return [
-      (1 - v.x / (v.z * halfHeight * board.photoAspect)) / 2,
-      (1 + v.y / (v.z * halfHeight)) / 2,
+      (1 - axle.x / (axle.z * halfWidth)) / 2,
+      (1 + axle.y / (axle.z * halfHeight)) / 2,
     ]
   }
+  const rear = project(0, hoverAxles.rearZ)
+  const halfTrack = hoverAxles.halfTrack
   return {
-    center: photoCenter,
-    width: photoWidth,
-    turn,
-    rear: approach ? axle(0, hoverAxles.rearZ) : toPhoto(pass.rear),
-    front: approach ? axle(0, hoverAxles.frontZ) : toPhoto(pass.front),
-    wheels: approach
-      ? [
-          axle(-hoverAxles.halfTrack, hoverAxles.rearZ),
-          axle(hoverAxles.halfTrack, hoverAxles.rearZ),
-        ]
-      : [toPhoto(pass.wheels[0]), toPhoto(pass.wheels[1])],
-    charge: smoothstep(2.42, crossingSeconds, t),
-    position: pose.position,
-    rotation: pose.rotation,
+    ...pose,
+    charge,
+    rear,
+    front: project(0, hoverAxles.frontZ),
+    wheels: [
+      project(-halfTrack, hoverAxles.rearZ),
+      project(halfTrack, hoverAxles.rearZ),
+    ],
   }
 }

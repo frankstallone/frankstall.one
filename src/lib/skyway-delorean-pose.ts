@@ -1,55 +1,32 @@
-import {
-  Group,
-  MathUtils,
-  Matrix4,
-  PerspectiveCamera,
-  Quaternion,
-  Vector3,
-} from 'three'
+import { Group, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import type { FlightSample } from './skyway-lanes'
 
 export const bodyCenterHeight = 0.43
 export const flightFov = 38
-export const straightenSeconds = 2.8
+export const straightenSeconds = 2.84
 
 export type CarPose = { position: Vector3; rotation: Quaternion }
 
-export function createApproachPose(aspect: number) {
-  const halfHeight = Math.tan(MathUtils.degToRad(flightFov / 2))
+export function createApproachPose() {
   const toCar = new Vector3()
   const right = new Vector3()
   const up = new Vector3()
   const forward = new Vector3()
-  const position = new Vector3()
   const basis = new Matrix4()
 
   return (
-    center: [number, number],
-    width: number,
+    center: Vector3,
     turn: number,
-    seconds: number,
-    pass: CarPose,
+    climb: number,
+    lock: number,
+    passRotation: Quaternion,
   ): CarPose => {
-    const rotation = new Quaternion()
-    toCar.set(
-      (2 * center[0] - 1) * halfHeight * aspect,
-      (1 - 2 * center[1]) * halfHeight,
-      -1,
-    )
-    const depth = 3.85 / (2 * halfHeight * aspect * width)
-    position.copy(toCar).multiplyScalar(depth)
-    toCar.normalize()
+    toCar.copy(center).normalize()
     right.set(-toCar.z, 0, toCar.x).normalize()
     up.crossVectors(right, toCar).normalize()
-
-    // Follow the beacon tangent in yaw. Keep the street lens below the
-    // bumper at the apex, then expose the other flank and the floor pan.
     const yaw = (turn * 2 - 1) * 0.79
     const intoBank = Math.sin(Math.PI * turn)
-    const pitch =
-      0.22 -
-      0.1 * intoBank +
-      0.18 * MathUtils.smoothstep(seconds, 2.35, straightenSeconds)
+    const pitch = 0.22 - 0.1 * intoBank + 0.18 * climb
     forward
       .copy(toCar)
       .multiplyScalar(-Math.cos(yaw) * Math.cos(pitch))
@@ -60,22 +37,15 @@ export function createApproachPose(aspect: number) {
       .normalize()
       .applyAxisAngle(forward, -0.27 * intoBank)
     up.crossVectors(forward, right)
-    rotation.setFromRotationMatrix(basis.makeBasis(right, up, forward))
-
-    // Settle the bank before ignition. Blend projected position and
-    // apparent size so the rigid body keeps coming closer through the join.
-    const lock = MathUtils.smootherstep(seconds, 2.6, straightenSeconds)
-    rotation.slerp(pass.rotation, lock)
-    const endDepth = -(
-      pass.position.z +
-      up.set(0, bodyCenterHeight, 0).applyQuaternion(pass.rotation).z
-    )
-    const inverseDepth = MathUtils.lerp(1 / depth, 1 / endDepth, lock)
-    const origin = position
-      .clone()
-      .multiplyScalar(1 / (depth * inverseDepth))
-      .sub(up.set(0, bodyCenterHeight, 0).applyQuaternion(rotation))
-    return { position: origin, rotation }
+    const rotation = new Quaternion()
+      .setFromRotationMatrix(basis.makeBasis(right, up, forward))
+      .slerp(passRotation, lock)
+    return {
+      position: center
+        .clone()
+        .sub(up.set(0, bodyCenterHeight, 0).applyQuaternion(rotation)),
+      rotation,
+    }
   }
 }
 

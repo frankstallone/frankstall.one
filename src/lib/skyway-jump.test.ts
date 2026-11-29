@@ -26,8 +26,9 @@ it.each([
 ])(
   'follows the lamp bend and accelerates through the crossing (portrait=$portrait)',
   ({ portrait, aspect, elbow, lamp }) => {
-    const frames = Array.from({ length: 321 }, (_, i) =>
-      sampleFlight(portrait, i / 100),
+    const frames = Array.from(
+      { length: Math.ceil(exitSeconds * 100) },
+      (_, i) => sampleFlight(portrait, i / 100),
     )
     const distance = (a: number[], b: number[]) =>
       Math.hypot((b[0] - a[0]) * aspect, b[1] - a[1])
@@ -48,15 +49,27 @@ it.each([
 
     // Measure along the bend. An endpoint chord cuts across the portrait
     // hairpin and undercounts the distance the car actually traveled.
+    let firstTravel = 0
     let previousTravel = 0
+    let previousMeters = 0
+    let meters = 0
     let previousGrowth = 1
     let travel = 0
     for (let i = 1; i < frames.length; i++) {
       travel += distance(frames[i].center, frames[i - 1].center)
+      meters += frames[i].position.distanceTo(frames[i - 1].position)
       if (i % 10 !== 0) continue
+      if (i === 10) firstTravel = travel
+      // At the crossing the car must cover markedly more screen distance
+      // over the same exposure, and it must gain actual speed along the curve.
+      if (i === Math.round(crossingSeconds * 100))
+        expect(travel).toBeGreaterThan(firstTravel * 30)
+      expect(meters).toBeGreaterThan(previousMeters)
       expect(travel).toBeGreaterThan(previousTravel)
       const growth = frames[i].width / frames[i - 10].width
       expect(growth).toBeGreaterThan(previousGrowth)
+      previousMeters = meters
+      meters = 0
       previousTravel = travel
       previousGrowth = growth
       travel = 0

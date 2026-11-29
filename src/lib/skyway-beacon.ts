@@ -90,7 +90,21 @@ export async function createBeaconView(
   const jump = createSkywayJump(portrait, width / height, photograph, fuelMap)
   scene.add(background, gateway, jump.corona, jump.mesh)
   let flight: ReturnType<typeof createSkywayFlight>
+  let disposed = false
+  // A window resize or a change of display can select a denser photograph.
+  // Decode its file directly so Three gets real pixels, without srcset density correction.
+  async function refreshPhotograph() {
+    const url = photo.currentSrc
+    if (!url || url === photograph.image.src) return
+    const image = await loadImage(url).catch(() => undefined)
+    if (!image || disposed || photo.currentSrc !== url) return
+    photograph.dispose()
+    photograph.image = image
+    photograph.needsUpdate = true
+  }
   function releaseScene() {
+    disposed = true
+    photo.removeEventListener('load', refreshPhotograph)
     flight?.dispose()
     jump.dispose()
     background.geometry.dispose()
@@ -112,6 +126,8 @@ export async function createBeaconView(
     throw error
   }
   renderer.autoClear = false
+  photo.addEventListener('load', refreshPhotograph)
+  void refreshPhotograph()
   canvas.setAttribute('aria-hidden', 'true')
   function resize() {
     renderer.setPixelRatio(
