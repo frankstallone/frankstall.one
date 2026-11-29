@@ -1,5 +1,6 @@
 ---
 import Header from './Header.astro'
+import HeroWords from './hero-words.astro'
 import SkywayScene from './skyway-scene.astro'
 import StreetReflections from './street-reflections.astro'
 ---
@@ -13,13 +14,9 @@ import StreetReflections from './street-reflections.astro'
   <div class="wrapper home-intro">
     <div class="home-intro-copy">
       <h1 class="hero-headline-alt">
-        I make tools.
-        <span>Software is just the lever.</span>
+        <HeroWords text="I make tools." />
+        <HeroWords text="Software is just the lever." />
       </h1>
-      <p>
-        I'm Frank, a designer and developer working where design, systems, and
-        craft meet.
-      </p>
     </div>
   </div>
   <div class="skyway-flash" aria-hidden="true"></div>
