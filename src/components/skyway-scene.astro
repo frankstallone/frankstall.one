@@ -1,18 +1,34 @@
 ---
-import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
+import { exitSeconds, flightSeconds, sampleFlight } from '../lib/skyway-lanes'
+
+// The fallback lamps follow the same beacons as the WebGL car. Percent
+// translations are relative to the full photograph, including its mobile crop.
+function lampKeyframes(portrait: boolean) {
+  const stops = Array.from({ length: 34 }, (_, i) => {
+    const seconds = (i * exitSeconds) / 33
+    const { front, width } = sampleFlight(portrait, seconds)
+    const [x, y] = front.map((value) => (value * 100).toFixed(2))
+    const opacity = i === 0 || i === 33 ? 0 : 1
+    return `${((seconds / flightSeconds) * 100).toFixed(3)}%{transform:translate(${x}%,${y}%) scale(${width.toFixed(4)});opacity:${opacity}}`
+  })
+  return `@keyframes skyway-lamps-${portrait ? 'portrait' : 'wide'}{${stops.join('')}100%{opacity:0}}`
+}
 ---
+
+<style is:inline set:html={lampKeyframes(false) + lampKeyframes(true)}></style>
 
 <div class="skyway-frame">
   <skyway-beacon class="skyway-plane">
     <picture aria-hidden="true">
       <source
         media="(orientation: portrait)"
-        srcset="/media/skyway/beacons-portrait.webp"
+        srcset="/media/skyway/beacons-portrait.webp 1008w, /media/skyway/beacons-portrait-1744.webp 1744w"
+        sizes="(min-aspect-ratio: 1008/1351) 100vw, 74.62svh"
       />
       <img
         src="/media/skyway/beacons-wide.webp"
-        srcset="/media/skyway/beacons-wide.webp 1280w, /media/skyway/beacons-wide-2k.webp 2048w"
-        sizes="100vw"
+        srcset="/media/skyway/beacons-wide.webp 1280w, /media/skyway/beacons-wide-2k.webp 2048w, /media/skyway/beacons-wide-2688.webp 2688w"
+        sizes="(min-aspect-ratio: 2048/1159) 100vw, 176.71svh"
         width="2048"
         height="1159"
         alt=""
@@ -22,7 +38,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     <button
       class="skyway-gateway"
       type="button"
-      aria-label="Fly the DeLorean past the Hill Valley sign"
+      aria-label="Send the DeLorean through time"
       title="Fly the DeLorean"
       disabled
     >
@@ -31,10 +47,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     <span
       class="skyway-headlights"
       aria-hidden="true"
-      style={{
-        '--wide-lane': cssLane(wideLane),
-        '--portrait-lane': cssLane(portraitLane),
-      }}></span>
+      style={`--flight-duration:${flightSeconds}s`}></span>
   </skyway-beacon>
 </div>
 
@@ -53,6 +66,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
       const options = { signal: events.signal }
       let view: BeaconView | undefined
       let attempted = false
+      let preparing = false
       let generation = 0
       let visible = false
       let x = 0
@@ -63,16 +77,32 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         generation++
         view?.dispose()
         view = undefined
-        attempted = false
+        attempted = preparing = false
         x = y = 0
       }
 
       const active = () => visible && !document.hidden && !reduced.matches
       const sync = async () => {
-        if (view) return view.setActive(active())
-        if (attempted || !active()) return
+        const clock = lights.getAnimations()[0]
+        if (!active()) {
+          view?.setActive(false)
+          if (clock?.playState === 'running') clock.pause()
+          return
+        }
+        if (attempted) {
+          if (view) view.setActive(true)
+          if (!preparing && clock?.playState === 'paused') clock.play()
+          return
+        }
         const version = generation
-        attempted = true
+        attempted = preparing = true
+        // Keep the first flyby at the beacons while its GPU materials load.
+        if (clock) {
+          clock.pause()
+          clock.currentTime = button.hasAttribute('data-signal')
+            ? (clock.effect?.getTiming().delay ?? 0)
+            : 0
+        }
         try {
           const { createBeaconView } = await import('../lib/skyway-beacon')
           if (version !== generation) return
@@ -83,6 +113,11 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
           view.setActive(active())
         } catch {
           // The photograph and signal still work when WebGL is unavailable.
+        } finally {
+          if (version === generation) {
+            preparing = false
+            if (active()) clock?.play()
+          }
         }
       }
 
@@ -114,18 +149,36 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         options,
       )
       button.addEventListener('pointerleave', () => tilt(0, 0), options)
+      const replay = () => {
+        for (const animation of lights.getAnimations()) {
+          animation.currentTime = animation.effect?.getTiming().delay ?? 0
+          if (!preparing) animation.play()
+        }
+        button.dataset.signal = ''
+        clearTimeout(timer)
+        timer = window.setTimeout(() => {
+          delete button.dataset.signal
+        }, 850)
+      }
+      // Mobile Safari can dispatch a touch release on the sign without a
+      // compatibility click while its artwork moves. A pan cancels the pointer.
+      let touchRelease = -Infinity
+      button.addEventListener(
+        'pointerup',
+        (event) => {
+          if (event.pointerType === 'touch') {
+            touchRelease = performance.now()
+            replay()
+          }
+        },
+        options,
+      )
       button.addEventListener(
         'click',
-        () => {
-          for (const animation of lights.getAnimations()) {
-            animation.currentTime = animation.effect?.getTiming().delay ?? 0
-            animation.play()
-          }
-          button.dataset.signal = ''
-          clearTimeout(timer)
-          timer = window.setTimeout(() => {
-            delete button.dataset.signal
-          }, 850)
+        (event) => {
+          // Keyboard and assistive clicks have detail 0. A synthetic click
+          // immediately after the same finger release already played the pass.
+          if (!event.detail || performance.now() - touchRelease > 500) replay()
         },
         options,
       )

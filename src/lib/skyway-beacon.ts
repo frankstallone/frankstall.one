@@ -10,6 +10,8 @@ import {
   Vector2,
   WebGLRenderer,
 } from 'three'
+import { createSkywayJump } from './skyway-jump'
+import { flashSeconds } from './skyway-lanes'
 import { createSkywayFlight } from './skyway-flight'
 import { createGatewayModel, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
@@ -34,11 +36,17 @@ export async function createBeaconView(
   const photo = host.querySelector('picture img') as HTMLImageElement
   const button = host.querySelector<HTMLButtonElement>('.skyway-gateway')!
   const sign = button.querySelector('img')!
+  const flash = host
+    .closest('.home-hero')!
+    .querySelector<HTMLElement>('.skyway-flash')!
+  const timeline = host.querySelector('.skyway-headlights')!.getAnimations()[0]
+  const delay = timeline?.effect?.getTiming().delay ?? 0
   const size = portrait ? 'portrait' : 'wide'
   await Promise.all([photo.decode(), sign.decode()])
-  const [maskImage, plateImage] = await Promise.all([
+  const [maskImage, plateImage, fuelImage] = await Promise.all([
     loadImage(`/media/skyway/breeze-${size}.png`),
     loadImage(photo.currentSrc),
+    loadImage('/media/skyway/tire-fire.webp'),
   ])
   const canvas = document.createElement('canvas')
   const renderer = new WebGLRenderer({
@@ -49,8 +57,10 @@ export async function createBeaconView(
   })
   const photograph = new Texture(plateImage)
   const windMask = new Texture(maskImage)
+  const fuelMap = new Texture(fuelImage)
+  fuelMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   photograph.colorSpace = SRGBColorSpace
-  photograph.needsUpdate = windMask.needsUpdate = true
+  photograph.needsUpdate = windMask.needsUpdate = fuelMap.needsUpdate = true
   const { width, height } = maskImage
   const scene = new Scene()
   const camera = new OrthographicCamera(0, width, height, 0, 1, width * 4)
@@ -59,33 +69,66 @@ export async function createBeaconView(
     uniforms: {
       photo: { value: photograph },
       windMask: { value: windMask },
+      featherRoof: {
+        value: getComputedStyle(photo.parentElement!).maskImage !== 'none',
+      },
       artSize: { value: new Vector2(width, height) },
       seconds: { value: 0 },
     },
     vertexShader: `varying vec2 artUV;
       void main(){ artUV=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: windFragment,
+    transparent: true,
+    depthWrite: false,
   })
   const background = new Mesh(new PlaneGeometry(width, height), air)
+  background.renderOrder = -2
   background.position.set(width / 2, height / 2, -width)
   const model = createGatewayModel(sign)
   const gateway = model.group
   const signCenter = new Vector2()
-  scene.add(background, gateway)
+  const jump = createSkywayJump(portrait, width / height, photograph, fuelMap)
+  scene.add(background, gateway, jump.corona, jump.mesh)
+  let flight: ReturnType<typeof createSkywayFlight>
   let disposed = false
-  let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
-  void createSkywayFlight(host, portrait)
-    .then((ready) => {
-      if (disposed) return ready.dispose()
-      flight = ready
-      scene.add(ready.car)
-      host.dataset.flightReady = ''
-    })
-    .catch(() => {
-      // The photographed flyover remains available if the mesh cannot load.
-    })
+  // A window resize or a change of display can select a denser photograph.
+  // Decode its file directly so Three gets real pixels, without srcset density correction.
+  async function refreshPhotograph() {
+    const url = photo.currentSrc
+    if (!url || url === photograph.image.src) return
+    const image = await loadImage(url).catch(() => undefined)
+    if (!image || disposed || photo.currentSrc !== url) return
+    photograph.dispose()
+    photograph.image = image
+    photograph.needsUpdate = true
+  }
+  function releaseScene() {
+    disposed = true
+    photo.removeEventListener('load', refreshPhotograph)
+    flight?.dispose()
+    jump.dispose()
+    background.geometry.dispose()
+    air.dispose()
+    model.dispose()
+    fuelMap.dispose()
+    windMask.dispose()
+    photograph.dispose()
+    renderer.dispose()
+  }
+  // Compile the sky effects and the car's physical materials before takeoff.
+  try {
+    flight = createSkywayFlight(renderer, plateImage, portrait, width / height)
+    renderer.initTexture(fuelMap)
+    await renderer.compileAsync(scene, camera)
+    await renderer.compileAsync(flight.scene, flight.camera)
+  } catch (error) {
+    releaseScene()
+    throw error
+  }
+  renderer.autoClear = false
+  photo.addEventListener('load', refreshPhotograph)
+  void refreshPhotograph()
   canvas.setAttribute('aria-hidden', 'true')
-  photo.parentElement!.after(canvas)
   function resize() {
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, 2, 3072 / host.clientWidth),
@@ -105,7 +148,6 @@ export async function createBeaconView(
       ((plane.bottom - box.top - box.height / 2) / plane.height) * height,
     )
   }
-  resize()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   // A shorter viewport can recrop a fixed-width plane without resizing it.
@@ -115,9 +157,15 @@ export async function createBeaconView(
   let frame = 0,
     previous = 0,
     elapsed = 0
+  let lastExposure = 0
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
-    if (now - previous < 1000 / 32) return
+    const milliseconds = Number(timeline?.currentTime ?? 0)
+    const seconds = (milliseconds - delay) / 1000
+    // The portrait route banks at its distant lamps. Draw the entire flyby
+    // at display cadence, then ease back to the sky's idle frame rate.
+    const inFlight = seconds >= 0 && seconds <= flashSeconds + 0.4
+    if (!inFlight && now - previous < 1000 / 32) return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
     elapsed += dt
@@ -144,8 +192,23 @@ export async function createBeaconView(
     )
     model.signal.value +=
       ((button.hasAttribute('data-signal') ? 1 : 0) - model.signal.value) * ease
-    flight?.update()
+    flight.update(seconds)
+    const exposure = jump.update(
+      seconds,
+      flight.car.visible ? flight.nose : undefined,
+    )
+    if (exposure !== lastExposure) {
+      flash.style.opacity = String(exposure)
+      lastExposure = exposure
+    }
+    renderer.clear()
     renderer.render(scene, camera)
+    if (flight.car.visible) {
+      // The model has meter units and a perspective lens. Start a fresh depth
+      // buffer over the photograph so its nearer panels occlude the running gear.
+      renderer.clearDepth()
+      renderer.render(flight.scene, flight.camera)
+    }
     if (!canvas.hasAttribute('data-gateway-ready'))
       canvas.dataset.gatewayReady = ''
   }
@@ -155,6 +218,11 @@ export async function createBeaconView(
       targetY = -y * 0.17
     },
     setActive(active) {
+      if (active && !canvas.isConnected) {
+        photo.parentElement!.after(canvas)
+        host.dataset.flightReady = ''
+        resize()
+      }
       if (active && !frame) {
         previous = performance.now() - 32
         frame = requestAnimationFrame(draw)
@@ -162,23 +230,19 @@ export async function createBeaconView(
       if (!active) {
         cancelAnimationFrame(frame)
         frame = 0
+        lastExposure = 0
+        flash.style.opacity = '0'
       }
     },
     dispose() {
-      disposed = true
-      if (flight) {
+      if (canvas.isConnected) {
         delete host.dataset.flightReady
-        flight.dispose()
+        flash.style.removeProperty('opacity')
       }
       cancelAnimationFrame(frame)
       observer.disconnect()
       window.removeEventListener('resize', resize)
-      background.geometry.dispose()
-      air.dispose()
-      model.dispose()
-      windMask.dispose()
-      photograph.dispose()
-      renderer.dispose()
+      releaseScene()
       canvas.remove()
     },
   }

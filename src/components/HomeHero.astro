@@ -22,4 +22,22 @@ import StreetReflections from './street-reflections.astro'
       </p>
     </div>
   </div>
+  <div class="skyway-flash" aria-hidden="true"></div>
 </div>
+
+<style>
+  .skyway-flash {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--color-gray-100);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skyway-flash {
+      display: none;
+    }
+  }
+</style>
