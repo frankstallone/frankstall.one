@@ -1,5 +1,16 @@
 ---
-import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
+import { flightSeconds, wideLane, portraitLane } from '../lib/skyway-lanes'
+
+// Keep the headlamp fallback on the same projected line as the mesh.
+const lanes = { wide: wideLane, portrait: portraitLane }
+const lampStyle = Object.entries(lanes)
+  .flatMap(([name, lane]) => [
+    `--${name}-origin:${lane.vanishing[0] * 100}% ${lane.vanishing[1] * 100}%`,
+    `--${name}-left:${lane.jump[0] * 100}%`,
+    `--${name}-top:${lane.jump[1] * 100}%`,
+    `--${name}-width:${lane.width * 100}%`,
+  ])
+  .join(';')
 ---
 
 <div class="skyway-frame">
@@ -22,7 +33,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     <button
       class="skyway-gateway"
       type="button"
-      aria-label="Fly the DeLorean past the Hill Valley sign"
+      aria-label="Send the DeLorean through time"
       title="Fly the DeLorean"
       disabled
     >
@@ -31,10 +42,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     <span
       class="skyway-headlights"
       aria-hidden="true"
-      style={{
-        '--wide-lane': cssLane(wideLane),
-        '--portrait-lane': cssLane(portraitLane),
-      }}></span>
+      style={`${lampStyle};--flight-duration:${flightSeconds}s`}></span>
   </skyway-beacon>
 </div>
 

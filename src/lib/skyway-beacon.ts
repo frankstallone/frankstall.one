@@ -10,6 +10,8 @@ import {
   Vector2,
   WebGLRenderer,
 } from 'three'
+import { createSkywayJump } from './skyway-jump'
+import { portraitLane, wideLane } from './skyway-lanes'
 import { createSkywayFlight } from './skyway-flight'
 import { createGatewayModel, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
@@ -34,6 +36,11 @@ export async function createBeaconView(
   const photo = host.querySelector('picture img') as HTMLImageElement
   const button = host.querySelector<HTMLButtonElement>('.skyway-gateway')!
   const sign = button.querySelector('img')!
+  const flash = host
+    .closest('.home-hero')!
+    .querySelector<HTMLElement>('.skyway-flash')!
+  const timeline = host.querySelector('.skyway-headlights')!.getAnimations()[0]
+  const lane = portrait ? portraitLane : wideLane
   const size = portrait ? 'portrait' : 'wide'
   await Promise.all([photo.decode(), sign.decode()])
   const [maskImage, plateImage] = await Promise.all([
@@ -71,10 +78,11 @@ export async function createBeaconView(
   const model = createGatewayModel(sign)
   const gateway = model.group
   const signCenter = new Vector2()
-  scene.add(background, gateway)
+  const jump = createSkywayJump(lane, width / height, photograph)
+  scene.add(background, gateway, jump.mesh)
   let disposed = false
   let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
-  void createSkywayFlight(host, portrait)
+  void createSkywayFlight(lane, width, height)
     .then((ready) => {
       if (disposed) return ready.dispose()
       flight = ready
@@ -82,7 +90,7 @@ export async function createBeaconView(
       host.dataset.flightReady = ''
     })
     .catch(() => {
-      // The photographed flyover remains available if the mesh cannot load.
+      // The CSS headlamps carry the approach if the mesh cannot load.
     })
   canvas.setAttribute('aria-hidden', 'true')
   photo.parentElement!.after(canvas)
@@ -115,6 +123,7 @@ export async function createBeaconView(
   let frame = 0,
     previous = 0,
     elapsed = 0
+  let lastExposure = 0
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
     if (now - previous < 1000 / 32) return
@@ -144,7 +153,13 @@ export async function createBeaconView(
     )
     model.signal.value +=
       ((button.hasAttribute('data-signal') ? 1 : 0) - model.signal.value) * ease
-    flight?.update()
+    const progress = timeline?.effect?.getComputedTiming().progress ?? -1
+    flight?.update(progress)
+    const exposure = jump.update(progress)
+    if (exposure !== lastExposure) {
+      flash.style.opacity = String(exposure)
+      lastExposure = exposure
+    }
     renderer.render(scene, camera)
     if (!canvas.hasAttribute('data-gateway-ready'))
       canvas.dataset.gatewayReady = ''
@@ -162,6 +177,8 @@ export async function createBeaconView(
       if (!active) {
         cancelAnimationFrame(frame)
         frame = 0
+        lastExposure = 0
+        flash.style.opacity = '0'
       }
     },
     dispose() {
@@ -173,6 +190,8 @@ export async function createBeaconView(
       cancelAnimationFrame(frame)
       observer.disconnect()
       window.removeEventListener('resize', resize)
+      flash.style.removeProperty('opacity')
+      jump.dispose()
       background.geometry.dispose()
       air.dispose()
       model.dispose()
