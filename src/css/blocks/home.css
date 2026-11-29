@@ -139,6 +139,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .home-hero {
+    /* Start navigation 400ms after the last headline word settles. */
+    --nav-delay: 4.09s;
+    --nav-duration: 900ms;
+  }
+
   .home-intro-copy {
     --phrase-delay: 0s;
     --entrance-blur: 6px;
@@ -155,14 +161,13 @@
   }
 
   .home-hero .site-navigation {
-    /* Start 400ms after the last headline word settles at 3.69s. */
-    --nav-delay: 4.09s;
     --entrance-blur: 3px;
-    animation: home-hero-enter 900ms ease-in-out var(--nav-delay) backwards;
+    animation: home-hero-enter var(--nav-duration) ease-in-out var(--nav-delay)
+      backwards;
   }
 
   .home-hero .site-navigation:focus-within {
-    --nav-delay: -900ms;
+    --nav-delay: calc(-1 * var(--nav-duration));
   }
 
   .home-hero .site-navigation a {
@@ -198,7 +203,9 @@
     position: absolute;
     inset: 0;
     transform-origin: top left;
-    animation: skyway-lamps-wide var(--flight-duration) linear 1.2s both;
+    animation: skyway-lamps-wide var(--flight-duration) linear both;
+    /* The CSS-only fallback follows the same opening sequence. */
+    animation-delay: calc(var(--nav-delay) + var(--nav-duration) + 500ms);
     pointer-events: none;
   }
 
