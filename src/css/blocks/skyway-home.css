@@ -87,14 +87,12 @@
       inline-size: calc(max(100cqw, 100cqh * 2048 / 1159) / 1.036);
       aspect-ratio: 2048 / 1159;
       translate: -50% -50%;
-      /* Feather through sky along the photographed roof slopes. Only the
-         panorama paints the masonry, including at the very top of the page. */
-      mask-image:
-        linear-gradient(212deg, black 78%, transparent 82%),
-        linear-gradient(164deg, black 85%, transparent 88%),
-        linear-gradient(black 91%, transparent 99%);
-      mask-composite: intersect;
-      mask-repeat: no-repeat;
+    }
+
+    .live-skyway .skyway-plane picture {
+      /* The wind mask's alpha feathers the sky into the photographed roofs.
+         The separate WebGL canvas can carry fire in front of the buildings. */
+      mask: url('/media/skyway/breeze-wide.png') center / 100% 100% no-repeat;
     }
 
     .live-skyway .skyway-gateway {
@@ -656,11 +654,9 @@
         inline-size: 100%;
         aspect-ratio: 1008 / 1351;
         translate: none;
-        /* Fixed feather above the two roof slopes, below the beacon lane. */
-        mask-image:
-          linear-gradient(213deg, black 82.5%, transparent 85.5%),
-          linear-gradient(163deg, black 88.2%, transparent 91.3%),
-          linear-gradient(black 96%, transparent 99.5%);
+      }
+      .live-skyway .skyway-plane picture {
+        mask-image: url('/media/skyway/breeze-portrait.png');
       }
     }
   }

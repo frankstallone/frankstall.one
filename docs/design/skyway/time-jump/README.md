@@ -12,3 +12,7 @@ Higgsfield Seedream 5.0 Pro generated these four stills using the current wide h
 | 4. Tire flames | Two tracks widen toward the viewer from one vanishing point. | [2720 × 1536 still](https://d8j0ntlcm91z4.cloudfront.net/user_3FJw62dtind2fSyX0EfuGkbIyh0/hf_20261129_140344_c8eeb41f-6b90-4e99-92f1-2429e89838f7.png) |
 
 The airborne charge, full-frame flash and trail reference come from the opening departure in *Back to the Future Part II*. The storm scene supplies the cloud lighting. [Opening departure](https://www.youtube.com/watch?v=vSfd2V-QgjU&t=126s) · [Storm lighting](https://www.youtube.com/watch?v=k4AqKYkgNLw&t=137s)
+
+The front material uses a separate uncharged Seedream 5.0 Pro study of the same car. The four headlamps, dark grille, windshield and folded tires stay visible as the sky lights up behind the body. [Full-resolution front study](https://d8j0ntlcm91z4.cloudfront.net/user_3FJw62dtind2fSyX0EfuGkbIyh0/hf_20261129_160007_02c65e58-266c-4ce4-b203-248c1e61321e.png)
+
+Frame 4 supplies the shapes and color of the flames. The shader projects two fuel tracks through the tire positions, curls the flames above them, and leaves dark gaps as the fuel burns out. [Desktop and phone captures](browser-captures.webp)

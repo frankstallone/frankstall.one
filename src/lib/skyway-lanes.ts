@@ -6,13 +6,13 @@ export type FlightLane = {
 }
 
 export const wideLane: FlightLane = {
-  vanishing: [0.63, 0.35],
+  vanishing: [0.63, 0.53],
   jump: [0.63, 0.74],
   width: 0.25,
 }
 
 export const portraitLane: FlightLane = {
-  vanishing: [0.66, 0.64],
+  vanishing: [0.66, 0.685],
   jump: [0.66, 0.8],
   width: 0.31,
 }
@@ -25,5 +25,5 @@ export function approachScale(progress: number) {
   // Constant acceleration in depth. Perspective magnifies the last stretch
   // of the approach as the distance between the camera and car shrinks.
   const traveled = t * t
-  return 0.025 + (0.975 * traveled) / (3 - 2 * traveled)
+  return 0.025 + (0.975 * traveled) / (1.85 - 0.85 * traveled)
 }

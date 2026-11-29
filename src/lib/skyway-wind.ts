@@ -3,12 +3,14 @@
 export const windFragment = `
   uniform sampler2D photo;
   uniform sampler2D windMask;
+  uniform bool featherRoof;
   uniform vec2 artSize;
   uniform float seconds;
   varying vec2 artUV;
 
   void main() {
-    vec2 influence = texture2D(windMask, artUV).rg;
+    vec4 mask = texture2D(windMask, artUV);
+    vec2 influence = mask.rg;
     if (max(influence.r, influence.g) < 0.001) discard;
 
     float phase = artUV.x * 4.0 + artUV.y * 2.5;
@@ -20,7 +22,7 @@ export const windFragment = `
 
     vec2 sampleUV = artUV - smoothstep(0.0, 1.5, seconds) * drift / artSize;
     vec3 color = texture2D(photo, sampleUV).rgb;
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(color, featherRoof ? mask.a : 1.);
     #include <colorspace_fragment>
   }
 `

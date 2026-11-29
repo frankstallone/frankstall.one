@@ -17,7 +17,8 @@ it('increases the apparent speed as the car approaches the jump', () => {
 
 it('produces one exposure peak and clears the effect on completion or replay', () => {
   const plate = new Texture()
-  const jump = createSkywayJump(portraitLane, 1008 / 1351, plate)
+  const fuel = new Texture()
+  const jump = createSkywayJump(portraitLane, 1008 / 1351, plate, fuel)
   try {
     const exposure = Array.from({ length: 1001 }, (_, i) =>
       jump.update(i / 1000),
@@ -32,12 +33,16 @@ it('produces one exposure peak and clears the effect on completion or replay', (
       else expect(exposure[i]).toBeLessThanOrEqual(exposure[i - 1])
     }
     expect(jump.mesh.visible).toBe(false)
+    jump.update(jumpProgress - 0.03)
+    expect(jump.corona.visible).toBe(true)
     expect(jump.update(0.8)).toBe(0)
     expect(jump.mesh.visible).toBe(true)
+    expect(jump.corona.visible).toBe(false)
     expect(jump.update(0)).toBe(0)
     expect(jump.mesh.visible).toBe(false)
   } finally {
     jump.dispose()
+    fuel.dispose()
     plate.dispose()
   }
 })

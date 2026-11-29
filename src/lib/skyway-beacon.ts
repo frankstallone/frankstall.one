@@ -43,9 +43,10 @@ export async function createBeaconView(
   const lane = portrait ? portraitLane : wideLane
   const size = portrait ? 'portrait' : 'wide'
   await Promise.all([photo.decode(), sign.decode()])
-  const [maskImage, plateImage] = await Promise.all([
+  const [maskImage, plateImage, fuelImage] = await Promise.all([
     loadImage(`/media/skyway/breeze-${size}.png`),
     loadImage(photo.currentSrc),
+    loadImage('/media/skyway/tire-fire.webp'),
   ])
   const canvas = document.createElement('canvas')
   const renderer = new WebGLRenderer({
@@ -56,8 +57,10 @@ export async function createBeaconView(
   })
   const photograph = new Texture(plateImage)
   const windMask = new Texture(maskImage)
+  const fuelMap = new Texture(fuelImage)
+  fuelMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   photograph.colorSpace = SRGBColorSpace
-  photograph.needsUpdate = windMask.needsUpdate = true
+  photograph.needsUpdate = windMask.needsUpdate = fuelMap.needsUpdate = true
   const { width, height } = maskImage
   const scene = new Scene()
   const camera = new OrthographicCamera(0, width, height, 0, 1, width * 4)
@@ -66,23 +69,33 @@ export async function createBeaconView(
     uniforms: {
       photo: { value: photograph },
       windMask: { value: windMask },
+      featherRoof: {
+        value: getComputedStyle(photo.parentElement!).maskImage !== 'none',
+      },
       artSize: { value: new Vector2(width, height) },
       seconds: { value: 0 },
     },
     vertexShader: `varying vec2 artUV;
       void main(){ artUV=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: windFragment,
+    transparent: true,
+    depthWrite: false,
   })
   const background = new Mesh(new PlaneGeometry(width, height), air)
+  background.renderOrder = -2
   background.position.set(width / 2, height / 2, -width)
   const model = createGatewayModel(sign)
   const gateway = model.group
   const signCenter = new Vector2()
-  const jump = createSkywayJump(lane, width / height, photograph)
-  scene.add(background, gateway, jump.mesh)
+  const jump = createSkywayJump(lane, width / height, photograph, fuelMap)
+  scene.add(background, gateway, jump.corona, jump.mesh)
+  // Upload the fuel and compile the dormant jump materials before the
+  // approach. The first electrical arc must not pause the flight on mobile.
+  renderer.initTexture(fuelMap)
+  await renderer.compileAsync(scene, camera)
   let disposed = false
   let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
-  void createSkywayFlight(lane, width, height)
+  void createSkywayFlight(lane, width, height, photograph)
     .then((ready) => {
       if (disposed) return ready.dispose()
       flight = ready
@@ -195,6 +208,7 @@ export async function createBeaconView(
       background.geometry.dispose()
       air.dispose()
       model.dispose()
+      fuelMap.dispose()
       windMask.dispose()
       photograph.dispose()
       renderer.dispose()

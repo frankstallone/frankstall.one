@@ -1,5 +1,6 @@
 import { MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from 'three'
 import type { Texture } from 'three'
+import { tireFireShader } from './skyway-fire'
 import {
   approachScale,
   flightSeconds,
@@ -27,46 +28,7 @@ const fragmentShader = `
                mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y);
   }
 
-  vec4 tireFire(vec2 p, float side) {
-    vec2 wheel = jump + vec2(side * .374, .17) * carWidth;
-    float depth = (p.x - horizon.x) / (wheel.x - horizon.x);
-    float front = (.99 - horizon.y) / (wheel.y - horizon.y);
-    // At the jump the burning ends meet the wheels; the wave continues down
-    // those two rays towards the lens while the optical flash clears.
-    float lit = mix(1., front, smoothstep(0., .35, age));
-    if (depth < .026 || depth > lit + .04) return vec4(0.);
-    float ground = mix(horizon.y, wheel.y, depth);
-    float size = carWidth * depth;
-    float rise = (ground - p.y) / size;
-    if (rise < -.18 || rise > .59) return vec4(0.);
-
-    // Log depth keeps individual flame tongues smaller and denser at distance.
-    float along = log(depth) * 27.;
-    vec2 flow = vec2(along + side * 31., rise * 10. - age * 3.8);
-    float sway = noise(vec2(along*.53, rise*15.-age*4.)) - .5;
-    flow.x += sway * (1.+horizon.y) * smoothstep(.01,.24,rise);
-    float roll = noise(flow * .63);
-    float eddy = noise(flow * 1.45 + vec2(2.6*roll, roll));
-    float fray = noise(flow * 4.6 + eddy*2.);
-    float base = (eddy - .5)*.037;
-    float h = rise - base;
-    float tip = .025 + .22 * pow(roll, 1.75) + .09 * eddy;
-    float body = smoothstep(-.03, .015, h) *
-                 (1. - smoothstep(.06, .17, h / tip * .19 - (eddy-.5)*.14 - (fray-.5)*.054));
-    float shell = smoothstep(-.06, -.025, h) * (1. - smoothstep(.0, .05, h));
-    float coals = noise(vec2(along * 2.2, h * 97.))*.65 + fray*.35;
-    float core = smoothstep(.21, .83, coals) * (shell + body * (1.-smoothstep(.035,.15,h)));
-    // Occasional cinders peel off the tips into the rising hot air.
-    float spark = smoothstep(.85, .96, noise(flow*3.2 + eddy)) *
-                  smoothstep(.10,.19,h) * (1.-smoothstep(.19,.31,h));
-    float glow = .37 * exp(-abs(h-.048)*14.);
-    float ends = smoothstep(.026, .09, depth) * (1. - smoothstep(lit-.025, lit+.04, depth));
-    float fade = 1. - smoothstep(.69+.38*depth/front, 1.04+.38*depth/front, age*.58+.20*fray);
-    float alpha = ends * fade * min(1., body + shell*.89 + spark + glow);
-    vec3 color = mix(vec3(.94,.22,.045), vec3(1.,.56,.085), body);
-    color = mix(color, vec3(1.,.93,.65), clamp(.91*core + .37*spark,0.,1.));
-    return vec4(color * alpha, alpha);
-  }
+  ${tireFireShader}
 
   void main() {
     vec2 p = vec2(uvArt.x * aspect, 1.0 - uvArt.y);
@@ -77,20 +39,22 @@ const fragmentShader = `
     if (charge > .001) {
       vec2 center = mix(horizon, jump, approach);
       vec2 q = (p - center) / max(.012, carWidth * approach);
-      float d = length(q);
-      float cloud = dot(texture2D(photo, uvArt).rgb, vec3(.21,.72,.07));
-      float scattered = exp(-d*2.2) * (.11 + 1.45 * sqrt(cloud));
-      // A blue corona gathers around the nose. Its bright core follows the grille.
-      float x = abs(q.x);
-      float bend = noise(vec2(q.x*22., age*12.)) * .036
-                 + noise(vec2(q.x*63., age*12.)) * .010;
-      float line = abs(q.y - .065 + .035 * cos(q.x*7.) - bend);
-      float filament = exp(-line*145.) * (1.-smoothstep(.27,.49,x));
-      float coil = exp(-length((vec2(x,q.y)-vec2(.31,.06))*vec2(1.,1.5))*15.);
-      float energy = charge * min(1., scattered + .88*filament + .9*coil);
-      vec3 arc = mix(vec3(.43,.57,1.), vec3(.94,.97,1.), min(1., filament + coil));
+      // Two electrodes beneath the headlamps discharge along the bumper.
+      // Keep the centre grille and glass clear until the actual exposure peak.
+      float side = sign(q.x);
+      float span = abs(q.x);
+      vec2 crawl = vec2(span*29.0, age*15.0 + side*37.0);
+      float kink = (noise(crawl)-.5)*.046 + (noise(crawl*3.7)-.5)*.018;
+      float cable = q.y - .082 - kink - .013*cos(span*15.0);
+      float band = smoothstep(.08,.18,span) * (1.-smoothstep(.31,.43,span));
+      float core = exp(-abs(cable)*320.) * band;
+      float branch = abs(cable + (.26-span)*.43 + .009*sin(span*79.+age*12.));
+      core += exp(-branch*360.)*.68*smoothstep(.16,.20,span)*(1.-smoothstep(.23,.27,span));
+      float spill = exp(-abs(cable)*57.) * band;
+      float energy = charge * min(.97, core + .56*spill);
+      vec3 arc = mix(vec3(.20,.55,1.), vec3(.90,.97,1.), min(1.,core));
       light = vec4(arc*energy, energy) + light*(1.-energy);
-      float burst = smoothstep(-.18,-.03,age) * (1.-smoothstep(.04,.33,age));
+      float burst = smoothstep(-.092,-.01,age) * (1.-smoothstep(.04,.33,age));
       float radius = mix(.026,.76,smoothstep(-.18,.04,age));
       float bloom = burst * exp(-dot(p-center,p-center)/(radius*radius));
       vec3 optics = mix(vec3(.49,.62,1.), vec3(.99,.98,1.), bloom);
@@ -100,13 +64,44 @@ const fragmentShader = `
     gl_FragColor = vec4(light.rgb/light.a, min(1.,light.a));
   }`
 
+// In the film reference the blue vapour outlines the car from behind. Render
+// that light at a separate depth so neither glass nor steel is painted blue.
+const coronaFragment = `
+  uniform float aspect, age, charge, carWidth, approach;
+  uniform vec2 horizon, jump;
+  uniform sampler2D photo;
+  varying vec2 uvArt;
+
+  void main() {
+    vec2 p = vec2(uvArt.x*aspect, 1.-uvArt.y);
+    vec2 center = mix(horizon, jump, approach);
+    vec2 q = (p-center)/max(.012, carWidth*approach);
+    vec2 radius = (q+vec2(0.,.015))*vec2(1.8,3.4);
+    float r2 = dot(radius,radius);
+    if (r2 > 4.5) discard;
+    // The illuminated cloud folds inherit the plate's luminance. Warped
+    // waves give the ion front its own irregular edge around the silhouette.
+    float drift = age*2.1;
+    vec2 curl = radius*4.9;
+    curl += .68*sin(curl.yx*1.37+vec2(drift,-drift));
+    float wisps = .5 + .24*sin(curl.x+curl.y*1.8) + .17*sin(curl.y*2.5-curl.x)
+                       + .09*sin(curl.x*4.1+curl.y*1.7-drift);
+    float thickness = exp(-r2*(1.6-.85*wisps));
+    float cloud = dot(texture2D(photo,uvArt).rgb, vec3(.21,.72,.07));
+    float alpha = charge * thickness * (.39+.60*wisps+.43*sqrt(cloud));
+    vec3 glow = mix(vec3(.12,.37,.90),vec3(.30,.76,1.),thickness*wisps);
+    gl_FragColor = vec4(glow, min(alpha,.92));
+  }`
+
 export function createSkywayJump(
   lane: FlightLane,
   aspect: number,
   photo: Texture,
+  fuelMap: Texture,
 ) {
   const uniforms = {
     photo: { value: photo },
+    fuelMap: { value: fuelMap },
     aspect: { value: aspect },
     horizon: {
       value: new Vector2(lane.vanishing[0] * aspect, lane.vanishing[1]),
@@ -126,15 +121,32 @@ export function createSkywayJump(
       void main() { uvArt=uv; gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader,
   })
-  const mesh = new Mesh(new PlaneGeometry(2, 2), material)
+  const geometry = new PlaneGeometry(2, 2)
+  const mesh = new Mesh(geometry, material)
+  // The orthographic sky plate is at clip-space z=.5. Place the luminous
+  // vapour in front of the plate and behind the car and the gateway.
+  const coronaMaterial = new ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec2 uvArt;
+      void main() { uvArt=uv; gl_Position=vec4(position.xy,.3,1.); }`,
+    fragmentShader: coronaFragment,
+  })
+  const corona = new Mesh(geometry, coronaMaterial)
+  corona.frustumCulled = false
+  corona.renderOrder = -1
+  corona.visible = false
   mesh.frustumCulled = false
   mesh.renderOrder = 10
   mesh.visible = false
   return {
     mesh,
+    corona,
     update(progress: number) {
       const age = (progress - jumpProgress) * flightSeconds
       mesh.visible = age > -1.15 && progress < 1
+      corona.visible = mesh.visible && age < 0.21
       if (!mesh.visible) return 0
       uniforms.age.value = age
       uniforms.approach.value = approachScale(progress)
@@ -149,7 +161,8 @@ export function createSkywayJump(
       )
     },
     dispose() {
-      mesh.geometry.dispose()
+      geometry.dispose()
+      coronaMaterial.dispose()
       material.dispose()
     },
   }

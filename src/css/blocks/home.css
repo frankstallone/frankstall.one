@@ -181,16 +181,16 @@
   }
   12% {
     opacity: 1;
-    transform: scale(0.037);
+    transform: scale(0.044);
   }
   32% {
-    transform: scale(0.1225);
+    transform: scale(0.174);
   }
   48% {
-    transform: scale(0.318);
+    transform: scale(0.425);
   }
   58% {
-    transform: scale(0.614);
+    transform: scale(0.72);
   }
   63.99% {
     opacity: 1;
