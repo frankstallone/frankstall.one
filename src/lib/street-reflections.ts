@@ -37,12 +37,18 @@ const fragmentShader = `
       float flutter = sin(seconds*2.8+.054*p.x-.043*p.y);
       drift = leaves * vec2((448.-p.y)*.025*gust + 1.4*flutter,
                             (p.x-290.)*.012*gust + .85*flutter);
-    } else if (p.x > 912. && p.x < 962. && p.y > 422. && p.y < 459.) {
-      // This small crown remains in the opening crop on a tall phone.
-      float leaves = crown(p, vec2(937.,441.), vec2(23.,18.))
-                   * (1.-smoothstep(448.,456.,p.y));
-      float sway = sin(seconds*1.07-.6) + .3*sin(seconds*2.1);
-      drift = leaves * vec2((456.-p.y)*.095*sway, .36*sin(seconds*2.7+p.x*.24));
+    } else if (p.y > 422. && p.y < 464. &&
+               ((p.x > 609. && p.x < 669.) || (p.x > 912. && p.x < 962.))) {
+      // On phones these two street trees frame the distant end of the lane.
+      bool byStorefront = p.x < 700.;
+      vec2 center = byStorefront ? vec2(638.,449.) : vec2(937.,441.);
+      vec2 radius = byStorefront ? vec2(29.,25.) : vec2(23.,18.);
+      float foot = byStorefront ? 463. : 456.;
+      float leaves = crown(p, center, radius) * (1.-smoothstep(foot-8.,foot,p.y));
+      if (byStorefront)
+        leaves *= smoothstep(0.,3., max(p.x-628., .55*p.x+99.-p.y));
+      float sway = sin(seconds*1.07 - (byStorefront ? 1.4 : .6)) + .3*sin(seconds*2.1);
+      drift = leaves * vec2((foot-p.y)*.095*sway, .36*sin(seconds*2.7+p.x*.24));
     }
     return drift * vec2(1.,-1.) / streetSize;
   }
