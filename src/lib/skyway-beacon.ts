@@ -146,10 +146,10 @@ export async function createBeaconView(
     frame = requestAnimationFrame(draw)
     const milliseconds = Number(timeline?.currentTime ?? 0)
     const seconds = (milliseconds - delay) / 1000
-    // Give the close pass every available frame. The wind and the distant
-    // approach need fewer draws once the foreground has cleared.
-    const closePass = seconds >= 2.36 && seconds <= flashSeconds + 0.4
-    if (!closePass && now - previous < 1000 / 32) return
+    // The portrait route banks at its distant lamps. Draw the entire flyby
+    // at display cadence, then ease back to the sky's idle frame rate.
+    const inFlight = seconds >= 0 && seconds <= flashSeconds + 0.4
+    if (!inFlight && now - previous < 1000 / 32) return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
     elapsed += dt

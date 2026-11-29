@@ -23,6 +23,7 @@ import {
   mergeGeometries,
   mergeVertices,
 } from 'three/addons/utils/BufferGeometryUtils.js'
+import { hoverAxles } from './skyway-delorean-dimensions'
 
 type Point = [number, number, number]
 const tau = Math.PI * 2
@@ -62,8 +63,14 @@ const tireSection = [
 
 // Oxidation and shallow tooling marks live in car coordinates, so highlights
 // slide across the castings while the dirt and brushed grain stay on the metal.
-function finishMetal(material: MeshStandardMaterial) {
+function finishMetal(
+  material: MeshStandardMaterial,
+  charge: { value: number },
+  seconds: { value: number },
+) {
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.chassisCharge = charge
+    shader.uniforms.chassisSeconds = seconds
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -79,6 +86,7 @@ function finishMetal(material: MeshStandardMaterial) {
         `
       #include <common>
       varying vec3 chassisPoint;
+      uniform float chassisCharge, chassisSeconds;
       float chassisHash(vec2 p) {
         vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -136,6 +144,24 @@ function finishMetal(material: MeshStandardMaterial) {
         // The flashing side rails spill into the outer flanges and nose.
         float edgeLight=clamp(.17+.92*abs(chassisPoint.x)+.23*max(0.,chassisPoint.z-.45),0.,1.);
         totalEmissiveRadiance *= edgeLight * (.76+.24*oxide) * (1.-.19*grime);
+        // Current runs from the forward flux band through the steel floor.
+        // Divide the two sides at the backbone and fork around the pressings.
+        if (chassisCharge > .01) {
+          float z = chassisPoint.z;
+          float phase = chassisPoint.x < 0. ? 1.6 : 4.3;
+          float warp = .045*sin(7.1*z+phase) + .022*sin(21.*z-phase)
+                     + .012*sin(48.*z+phase+.6*sin(chassisSeconds*12.));
+          float channel = .35+.115*z+warp;
+          float branch = abs(across-channel-.32*max(0.,z+.65));
+          float gap = min(abs(across-channel),branch);
+          float core = 1.-smoothstep(.003,.006+fwidth(gap),gap);
+          float glow = exp(-gap*38.);
+          float floorMask = (1.-smoothstep(.06,.18,chassisPoint.y))
+                          * (1.-smoothstep(1.12,1.72,abs(z)));
+          float surge = .62+.38*sin(chassisSeconds*18.-z*6.+phase);
+          totalEmissiveRadiance += chassisCharge*chassisCharge*floorMask*surge
+            * (vec3(.73,1.68,2.30)*core + vec3(.025,.18,.64)*glow);
+        }
       `,
       )
   }
@@ -207,6 +233,10 @@ export function createDeloreanHardware() {
     metalness: 0.66,
     roughness: 0.46,
   })
+  const enamel = new MeshStandardMaterial({
+    color: 0xdfdcd3,
+    roughness: 0.35,
+  })
   const cable = new MeshStandardMaterial({
     color: 0x656e74,
     metalness: 0.65,
@@ -214,11 +244,12 @@ export function createDeloreanHardware() {
     emissive: 0x499dff,
     emissiveIntensity: 0,
   })
-  for (const material of [steel, casting, dark, brass]) finishMetal(material)
   const plasma = plasmaMaterial(false)
   const halo = plasmaMaterial(true)
   halo.uniforms.charge = plasma.uniforms.charge
   halo.uniforms.seconds = plasma.uniforms.seconds
+  for (const material of [steel, casting, dark, brass])
+    finishMetal(material, plasma.uniforms.charge, plasma.uniforms.seconds)
   const batches = new Map<Material, BufferGeometry[]>()
   function add(material: Material, geometry: BufferGeometry) {
     let parts = batches.get(material)
@@ -356,11 +387,10 @@ export function createDeloreanHardware() {
     disc(dark, [x, y + 0.007, z], 0.032, 0.012, 12)
     disc(steel, [x, y - 0.003, z], 0.018, 0.016, 6)
   }
-  const track = 0.77
-  for (const z of [1.15, -1.25]) {
+  for (const z of [hoverAxles.frontZ, hoverAxles.rearZ]) {
     for (const sign of [-1, 1]) {
-      const x = track * sign,
-        y = 0.21
+      const x = hoverAxles.halfTrack * sign
+      const y = hoverAxles.height
       add(
         rubber,
         new LatheGeometry(
@@ -400,7 +430,7 @@ export function createDeloreanHardware() {
           [
             [sign * 0.27, -0.015, z + fore * 0.29],
             [sign * 0.5, -0.018, z + fore * 0.18],
-            [sign * 0.73, 0.17, z],
+            [x - sign * 0.04, y - 0.04, z],
           ],
           0.027,
         )
@@ -408,7 +438,7 @@ export function createDeloreanHardware() {
           dark,
           [
             [sign * 0.38, 0.075, z + fore * 0.28],
-            [sign * 0.66, 0.22, z + fore * 0.035],
+            [x - sign * 0.11, y + 0.01, z + fore * 0.035],
           ],
           0.026,
         )
@@ -417,7 +447,7 @@ export function createDeloreanHardware() {
         steel,
         [
           [sign * 0.29, 0.01, z],
-          [sign * 0.69, 0.148, z],
+          [x - sign * 0.08, y - 0.062, z],
         ],
         0.032,
       )
@@ -618,6 +648,7 @@ export function createDeloreanHardware() {
       box(dark, [podX, 0.665 + i * 0.066, -1.988], [0.349, 0.031, 0.077], 0.32)
       box(casting, [podX, 0.675 + i * 0.066, -2.027], [0.346, 0.009, 0.011])
     }
+    box(casting, [podX, 0.792, -2.022], [0.012, 0.337, 0.02])
     box(casting, [podX, 0.987, -2.018], [0.399, 0.048, 0.071], -0.55)
     for (let i = 0; i < 4; i++) {
       box(
@@ -631,6 +662,25 @@ export function createDeloreanHardware() {
   box(casting, [0, 0.61, -1.69], [0.49, 0.16, 0.37])
   for (let i = 0; i < 5; i++)
     box(dark, [0, 0.708, -1.82 + i * 0.055], [0.4, 0.043, 0.022])
+  // The Part II car carries the white Mr. Fusion canister between the vents.
+  disc(dark, [0, 0.764, -1.65], 0.169, 0.126)
+  ring(steel, [0, 0.823, -1.65], 0.151, 0.013)
+  add(
+    enamel,
+    new LatheGeometry(
+      [
+        new Vector2(0.14, 0.829),
+        new Vector2(0.142, 0.861),
+        new Vector2(0.096, 0.919),
+        new Vector2(0.091, 1.126),
+        new Vector2(0.102, 1.141),
+        new Vector2(0.101, 1.159),
+        new Vector2(0.074, 1.165),
+      ],
+      24,
+    ).translate(0, 0, -1.65),
+  )
+  disc(dark, [0, 1.156, -1.65], 0.076, 0.012)
 
   const conduct = (points: Point[]) => {
     pipe(dark, points, 0.029, 5)
@@ -685,27 +735,25 @@ export function createDeloreanHardware() {
       0.005,
       2,
     )
-    conduct([
+    // The wire loom follows the fender lips above the folded tires and
+    // drops to the sill between the two open wheel wells.
+    const sideBand: Point[] = [
       [s * 0.9, 0.42, 1.58],
-      [s * 0.94, 0.35, 1.16],
-      [s * 0.937, 0.28, 0.76],
+      [s * 0.933, 0.516, 1.43],
+      [s * 0.942, 0.596, 1.16],
+      [s * 0.941, 0.509, 0.917],
+      [s * 0.93, 0.28, 0.756],
       [s * 0.937, 0.28, -0.63],
-      [s * 0.94, 0.4, -0.98],
-      [s * 0.93, 0.59, -1.2],
+      [s * 0.936, 0.319, -0.836],
+      [s * 0.943, 0.505, -0.985],
+      [s * 0.942, 0.619, -1.24],
       [s * 0.82, 0.68, -1.54],
       [s * 0.69, 0.72, -1.78],
-    ])
+    ]
+    conduct(sideBand)
     pipe(
       brass,
-      [
-        [s * 0.918, 0.43, 1.47],
-        [s * 0.945, 0.375, 1.15],
-        [s * 0.947, 0.313, 0.76],
-        [s * 0.947, 0.313, -0.67],
-        [s * 0.945, 0.43, -1.04],
-        [s * 0.87, 0.63, -1.38],
-        [s * 0.64, 0.66, -1.56],
-      ],
+      sideBand.map(([x, y, z]) => [x + s * 0.01, y + 0.034, z]),
       0.012,
     )
     for (const z of [-0.54, -0.06, 0.45, 0.71])

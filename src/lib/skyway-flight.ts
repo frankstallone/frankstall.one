@@ -125,7 +125,7 @@ function chargeBow() {
         float haze = exp(-band*9.);
         float wake = .68 + .19*sin(shell.x*15. + shell.y*9. + time*8.)
                          + .13*sin(shell.y*21. - time*13.);
-        float alpha = energy * cap * (.60*rim*wake + .34*haze + 1.18*filament);
+        float alpha = energy * cap * (.22*rim*wake + .26*haze + 1.18*filament);
         if (alpha < .008) discard;
         vec3 light = mix(vec3(.095,.37,1.), vec3(.76,.94,1.), min(1.,filament+.31*rim));
         gl_FragColor = vec4(light, min(alpha,1.));
@@ -135,8 +135,8 @@ function chargeBow() {
   material.forceSinglePass = true
   const bow = new Mesh(new SphereGeometry(1, 36, 20), material)
   bow.name = 'Air discharge ahead of the bumper'
-  bow.position.set(0, 0.4, 1.99)
-  bow.scale.set(1.13, 0.49, 0.4)
+  bow.position.set(0, 0.41, 2.02)
+  bow.scale.set(1.01, 0.26, 0.28)
   return bow
 }
 
@@ -154,7 +154,7 @@ export function createSkywayFlight(
   car.add(createDeloreanBody(), hardware.group)
   const reflection = skyReflections(renderer, plate)
   scene.environment = reflection.texture
-  scene.environmentIntensity = 1.55
+  scene.environmentIntensity = 3.2
   scene.fog = new FogExp2(0x64758d, 0.005)
   const skylight = new HemisphereLight(0xd3e4ff, 0x98939e, 1.1)
   const sunset = new DirectionalLight(0xffdcba, 2.1)
@@ -197,7 +197,7 @@ export function createSkywayFlight(
       car.visible = seconds >= 0 && seconds < exitSeconds
       if (!car.visible) return
       const sample = sampleFlight(portrait, seconds)
-      pose.update(car, sample, seconds)
+      pose.update(car, sample)
       // Project the real bumper into the sky pass to light the clouds ahead of it.
       car.localToWorld(forward.set(0, 0.45, 2.11)).project(pose.camera)
       nose.set((forward.x + 1) * 0.5, (1 - forward.y) * 0.5)
@@ -206,7 +206,7 @@ export function createSkywayFlight(
       bow.visible = energy > 0.015
       bow.material.uniforms.energy.value = energy
       bow.material.uniforms.time.value = seconds
-      underglow.intensity = 1.45 * energy
+      underglow.intensity = 0.95 * energy
       frontCharge.intensity = energy * (3.0 + 0.19 * Math.sin(seconds * 31))
       rearCharge.intensity = energy * (2.4 + 0.14 * Math.sin(seconds * 37))
       toCamera.copy(pose.camera.position).sub(car.position).normalize()

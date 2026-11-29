@@ -13,6 +13,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { hoverAxles } from './skyway-delorean-dimensions'
 
 type Point = [number, number, number]
 type Section = [z: number, halfWidth: number, shoulder: number, crown: number]
@@ -48,7 +49,10 @@ function sectionAt(z: number): Section {
 }
 
 function wheelCut(z: number) {
-  const d = Math.min(Math.abs(z - 1.15), Math.abs(z + 1.25))
+  const d = Math.min(
+    Math.abs(z - hoverAxles.frontZ),
+    Math.abs(z - hoverAxles.rearZ),
+  )
   return d < 0.389
     ? 0.212 + 0.362 * Math.sqrt(Math.max(0, 1 - (d / 0.389) ** 2))
     : 0.085
@@ -74,8 +78,8 @@ export function createDeloreanBody() {
   const steel = new MeshStandardMaterial({
     name: 'Brushed stainless steel',
     color: 0xb9bec2,
-    metalness: 0.76,
-    roughness: 0.34,
+    metalness: 0.83,
+    roughness: 0.24,
     side: DoubleSide,
   })
   // Fine directional brushing breaks up the reflection without printing a
@@ -136,11 +140,11 @@ export function createDeloreanBody() {
   const glass = new MeshStandardMaterial({
     name: 'Smoked cabin glass',
     color: 0x4a677c,
-    metalness: 0.32,
-    roughness: 0.09,
+    metalness: 0.49,
+    roughness: 0.07,
     envMapIntensity: 1.55,
     transparent: true,
-    opacity: 0.66,
+    opacity: 0.78,
     depthWrite: false,
     side: DoubleSide,
   })
@@ -253,7 +257,7 @@ export function createDeloreanBody() {
   }
 
   const stations = new Set(bodySections.map(([z]) => z))
-  for (const axle of [-1.25, 1.15]) {
+  for (const axle of [hoverAxles.rearZ, hoverAxles.frontZ]) {
     // Extra stations at the spring points keep both sides of each well open.
     stations.add(axle - 0.39)
     stations.add(axle + 0.39)

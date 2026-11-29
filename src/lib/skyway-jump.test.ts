@@ -41,8 +41,10 @@ it.each([
     expect(frames[0].center[0]).toBeGreaterThan(elbow[0])
     expect(lampIndex).toBeGreaterThan(elbowIndex)
 
-    expect(frames[elbowIndex].turn).toBeGreaterThan(0.25)
-    expect(frames[lampIndex].turn).toBe(1)
+    const bank = frames.find(({ turn }) => turn > 0.48 && turn < 0.55)!
+    expect(distance(bank.center, elbow)).toBeLessThan(0.04)
+    expect(frames[0].turn).toBeLessThan(0.1)
+    expect(frames[lampIndex].turn).toBeGreaterThan(0.85)
 
     // Measure along the bend. An endpoint chord cuts across the portrait
     // hairpin and undercounts the distance the car actually traveled.
@@ -87,36 +89,55 @@ it.each([false, true])(
   },
 )
 
-it('lights both tires by crossing, flashes after the tail clears, and resets on replay', () => {
-  const plate = new Texture()
-  const fuel = new Texture()
-  const jump = createSkywayJump(true, 1008 / 1351, plate, fuel)
-  try {
-    expect(jump.update(crossingSeconds)).toBe(0)
-    expect(jump.corona.visible).toBe(true)
-    expect(jump.mesh.visible).toBe(true)
-    expect(jump.mesh.material.uniforms.lit.value.x).toBeGreaterThan(0)
-    expect(jump.mesh.material.uniforms.lit.value.y).toBeGreaterThan(0)
-    expect(jump.update(exitSeconds)).toBe(0)
-    expect(jump.corona.visible).toBe(false)
-    expect(jump.update(flashSeconds - 0.001)).toBe(0)
-    expect(jump.update(flashSeconds)).toBe(1)
-    let previous = 1
-    for (let t = flashSeconds; t <= flightSeconds; t += 0.01) {
-      const exposure = jump.update(t)
-      expect(exposure).toBeLessThanOrEqual(previous)
-      previous = exposure
+it.each([false, true])(
+  'deposits both tire fires on their wheel paths and holds them after the flash (portrait=%s)',
+  (portrait) => {
+    const plate = new Texture()
+    const fuel = new Texture()
+    const aspect = portrait ? 1008 / 1351 : 2048 / 1159
+    const jump = createSkywayJump(portrait, aspect, plate, fuel)
+    const { starts, directions, lit } = jump.mesh.material.uniforms
+    try {
+      expect(jump.update(crossingSeconds)).toBe(0)
+      expect(jump.corona.visible).toBe(true)
+      expect(jump.mesh.visible).toBe(true)
+      for (let t = crossingSeconds; t < exitSeconds; t += 0.03) {
+        jump.update(t)
+        const { wheels } = sampleFlight(portrait, t)
+        for (const [i, [x, y]] of wheels.entries()) {
+          const length = lit.value.getComponent(i)
+          const tip = starts.value[i]
+            .clone()
+            .addScaledVector(directions.value[i], length)
+          expect(length).toBeGreaterThan(0)
+          expect(tip.x).toBeCloseTo(x * aspect, 6)
+          expect(tip.y).toBeCloseTo(y, 6)
+        }
+      }
+      expect(jump.update(exitSeconds)).toBe(0)
+      const fullTracks = lit.value.clone()
+      expect(jump.corona.visible).toBe(false)
+      expect(jump.update(flashSeconds - 0.001)).toBe(0)
+      expect(jump.update(flashSeconds)).toBe(1)
+      let previous = 1
+      for (let t = flashSeconds; t <= flightSeconds; t += 0.01) {
+        const exposure = jump.update(t)
+        expect(exposure).toBeLessThanOrEqual(previous)
+        expect(lit.value.equals(fullTracks)).toBe(true)
+        previous = exposure
+      }
+      expect(previous).toBe(0)
+      jump.update(flightSeconds)
+      expect(jump.mesh.visible).toBe(false)
+      expect(jump.update(flashSeconds + 2.7)).toBe(0)
+      expect(jump.mesh.visible).toBe(true)
+      expect(jump.update(0)).toBe(0)
+      expect(jump.mesh.visible).toBe(false)
+      expect(jump.corona.visible).toBe(false)
+    } finally {
+      jump.dispose()
+      fuel.dispose()
+      plate.dispose()
     }
-    expect(previous).toBe(0)
-    expect(jump.mesh.visible).toBe(false)
-    expect(jump.update(3.51)).toBeLessThan(0.01)
-    expect(jump.mesh.visible).toBe(true)
-    expect(jump.update(0)).toBe(0)
-    expect(jump.mesh.visible).toBe(false)
-    expect(jump.corona.visible).toBe(false)
-  } finally {
-    jump.dispose()
-    fuel.dispose()
-    plate.dispose()
-  }
-})
+  },
+)

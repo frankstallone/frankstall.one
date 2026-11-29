@@ -26,8 +26,17 @@ export const tireFireShader = `
     float along = clamp(d / lengths[i], 0., 1.);
     float breadth = min(mix(widths.x,widths.y,along), max(2.*pixel,litLength*.22));
     float crossTrack = dot(delta,vec2(-heading.y,heading.x))*side;
+    if (d < -pixel || d > litLength + pixel || abs(crossTrack) > 2.65*breadth) return vec4(0.);
+
+    // The far end was laid down first. Pockets of fuel stay fixed while
+    // their flames billow, contract toward each track, then burn out.
+    float pocket = noise(vec2(log(1.+11.*max(0.,d))*8.,side*11.));
+    float burnAge = age + .39*(1.-along) - .86*pocket;
+    float cooling = smoothstep(1.05,2.48,burnAge);
+    float remaining = 1.-smoothstep(1.72,2.78,burnAge);
+    breadth *= mix(1.,.53,cooling);
     float across = crossTrack / breadth;
-    if (d < -pixel || d > litLength + pixel || abs(across) > 2.65) return vec4(0.);
+    if (remaining <= 0. || abs(across) > 2.65) return vec4(0.);
 
     // Project the moving gas onto the static fuel bed. The inner side of
     // each rail glows white at the base, with isolated tongues outside it.
@@ -86,16 +95,12 @@ export const tireFireShader = `
     float tail = smoothstep(-pixel,taper+pixel,d-abs(across)*breadth*.43);
     float tip = litLength - pow(max(0.,abs(across)-.12),1.28)*breadth*.64;
     float end = 1.-smoothstep(tip-pixel, tip+pixel, d);
-    float pocket = noise(vec2(u*31.,side*11.));
-    float burnout = age - along*.21 - pocket*.24;
-    float hot = 1.-smoothstep(1.08,2.00,burnout);
-    float remaining = 1.-smoothstep(1.46,2.10,burnout);
-    // Burn through thin pockets first, leaving a last broken red wick.
-    coverage *= mix(smoothstep(.21,.78,heat.g),1.,hot);
+    float hot = 1.-cooling;
+    coverage *= mix(smoothstep(.17,.67,heat.g),1.,hot);
     float alpha = coverage * remaining * end * tail * strength;
     heat += vec3(.02,.035,.065)*smoothstep(.28,.96,heat.g);
-    vec3 color = mix(vec3(.78,.21,.05)*(.50+.50*fuel.r),min(vec3(1.),heat),hot);
-    float halo = exp(-abs(across-.13)*1.70)*(.22+.17*flow)*hot*end*tail*strength;
+    vec3 color = mix(vec3(.95,.30,.065)*(.50+.50*fuel.r),min(vec3(1.),heat),hot);
+    float halo = exp(-abs(across-.13)*1.70)*(.22+.17*flow)*hot*remaining*end*tail*strength;
     return vec4(color*alpha + vec3(1.,.41,.11)*halo*(1.-alpha), alpha+halo*(1.-alpha));
   }
 

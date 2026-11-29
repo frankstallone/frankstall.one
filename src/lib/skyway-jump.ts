@@ -4,6 +4,7 @@ import {
   crossingSeconds,
   exitSeconds,
   flashSeconds,
+  flightSeconds,
   ignitionSeconds,
   sampleFlight,
 } from './skyway-lanes'
@@ -123,10 +124,11 @@ export function createSkywayJump(
     update(seconds: number, projectedNose?: Vector2) {
       const age = seconds - flashSeconds
       clock.value = age
-      mesh.visible = seconds > ignitionSeconds && age < 2.6
+      mesh.visible = seconds > ignitionSeconds && seconds < flightSeconds
       corona.visible = seconds > 2.42 && seconds < exitSeconds
       if (mesh.visible || corona.visible) {
-        const pose = sampleFlight(portrait, Math.min(seconds, exitSeconds))
+        const pose =
+          seconds >= exitSeconds ? final : sampleFlight(portrait, seconds)
         if (corona.visible) {
           const nose = cloud.nose.value.set(
             (projectedNose?.x ?? pose.front[0]) * aspect,
