@@ -134,15 +134,62 @@
   text-wrap: initial;
 }
 
-.home-intro h1 span {
+.home-intro h1 > .hero-phrase {
   display: block;
 }
 
-.home-intro-copy > p {
-  max-inline-size: 41ch;
-  margin-block-start: var(--spacing-s);
-  font-size: var(--text-step-0);
-  line-height: var(--leading-snug);
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero {
+    /* Start navigation 400ms after the last headline word settles. */
+    --nav-delay: 4.09s;
+    --nav-duration: 900ms;
+  }
+
+  .home-intro-copy {
+    --phrase-delay: 0s;
+    --entrance-blur: 6px;
+  }
+
+  .home-intro h1 > .hero-phrase + .hero-phrase {
+    --phrase-delay: 1.65s;
+  }
+
+  .home-hero .hero-word {
+    display: inline-block;
+    animation: home-hero-enter 1.4s ease-in-out backwards;
+    animation-delay: calc(var(--phrase-delay) + var(--word-index) * 160ms);
+  }
+
+  .home-hero .site-navigation {
+    --entrance-blur: 3px;
+    animation: home-hero-enter var(--nav-duration) ease-in-out var(--nav-delay)
+      backwards;
+  }
+
+  .home-hero .site-navigation:focus-within {
+    --nav-delay: calc(-1 * var(--nav-duration));
+  }
+
+  .home-hero .site-navigation a {
+    animation: home-nav-enable 0s var(--nav-delay) backwards;
+  }
+}
+
+@keyframes home-nav-enable {
+  from {
+    pointer-events: none;
+  }
+}
+
+@keyframes home-hero-enter {
+  from {
+    opacity: 0;
+    filter: blur(var(--entrance-blur));
+    transform: translateY(8px);
+  }
+  50% {
+    opacity: 0.85;
+  }
 }
 
 /* The fallback and WebGL renderer share this animation's clock. */
@@ -156,7 +203,9 @@
     position: absolute;
     inset: 0;
     transform-origin: top left;
-    animation: skyway-lamps-wide var(--flight-duration) linear 1.2s both;
+    animation: skyway-lamps-wide var(--flight-duration) linear both;
+    /* The CSS-only fallback follows the same opening sequence. */
+    animation-delay: calc(var(--nav-delay) + var(--nav-duration) + 500ms);
     pointer-events: none;
   }
 
@@ -240,13 +289,8 @@
     line-height: var(--leading-fine);
   }
 
-  .home-intro h1 span {
+  .home-intro h1 > .hero-phrase {
     text-wrap: balance;
-  }
-
-  .home-intro-copy > p {
-    max-inline-size: 32ch;
-    font-size: var(--text-step-00);
   }
 }
 

@@ -60,6 +60,7 @@ function lampKeyframes(portrait: boolean) {
       const button = this.querySelector('button')!
       button.disabled = false
       const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
+      const nav = this.closest('.home-hero')!.querySelector('.site-navigation')!
       const portrait = matchMedia('(orientation: portrait)')
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
@@ -72,6 +73,8 @@ function lampKeyframes(portrait: boolean) {
       let x = 0
       let y = 0
       let timer: number | undefined
+      let launch: 'waiting' | 'automatic' | 'manual' | 'played' = 'waiting'
+      let flightClock: Animation | undefined
 
       const reset = () => {
         generation++
@@ -82,27 +85,49 @@ function lampKeyframes(portrait: boolean) {
       }
 
       const active = () => visible && !document.hidden && !reduced.matches
-      const sync = async () => {
+      const syncFlight = () => {
         const clock = lights.getAnimations()[0]
+        if (!clock) return
+        if (clock !== flightClock) {
+          flightClock = clock
+          if (launch === 'played') clock.finish()
+          else {
+            clock.pause()
+            clock.currentTime = 0
+          }
+        }
+        if (
+          launch === 'automatic' &&
+          (!active() ||
+            getComputedStyle(nav).visibility === 'hidden' ||
+            nav.getBoundingClientRect().bottom <= 0)
+        ) {
+          launch = 'played'
+          clock.finish()
+          return
+        }
+        if (!active() || preparing || !attempted || launch === 'waiting') {
+          if (clock.playState === 'running') clock.pause()
+          return
+        }
+        if (launch !== 'played') {
+          clock.currentTime = clock.effect?.getTiming().delay ?? 0
+          launch = 'played'
+          clock.play()
+        } else if (clock.playState === 'paused') clock.play()
+      }
+      const sync = async () => {
+        syncFlight()
         if (!active()) {
           view?.setActive(false)
-          if (clock?.playState === 'running') clock.pause()
           return
         }
         if (attempted) {
           if (view) view.setActive(true)
-          if (!preparing && clock?.playState === 'paused') clock.play()
           return
         }
         const version = generation
         attempted = preparing = true
-        // Keep the first flyby at the beacons while its GPU materials load.
-        if (clock) {
-          clock.pause()
-          clock.currentTime = button.hasAttribute('data-signal')
-            ? (clock.effect?.getTiming().delay ?? 0)
-            : 0
-        }
         try {
           const { createBeaconView } = await import('../lib/skyway-beacon')
           if (version !== generation) return
@@ -116,7 +141,7 @@ function lampKeyframes(portrait: boolean) {
         } finally {
           if (version === generation) {
             preparing = false
-            if (active()) clock?.play()
+            syncFlight()
           }
         }
       }
@@ -135,6 +160,19 @@ function lampKeyframes(portrait: boolean) {
         void sync()
       })
       observer.observe(this)
+      // Prepare the scene in parallel. The navigation owns the launch cue.
+      const cueOpening = () => {
+        if (events.signal.aborted || reduced.matches || launch !== 'waiting')
+          return
+        timer = window.setTimeout(() => {
+          if (reduced.matches) return
+          launch = 'automatic'
+          syncFlight()
+        }, 500)
+      }
+      const [entrance] = nav.getAnimations()
+      if (entrance) void entrance.finished.then(cueOpening, () => {})
+      else cueOpening()
       document.addEventListener('visibilitychange', sync, options)
       button.addEventListener(
         'pointermove',
@@ -150,12 +188,10 @@ function lampKeyframes(portrait: boolean) {
       )
       button.addEventListener('pointerleave', () => tilt(0, 0), options)
       const replay = () => {
-        for (const animation of lights.getAnimations()) {
-          animation.currentTime = animation.effect?.getTiming().delay ?? 0
-          if (!preparing) animation.play()
-        }
-        button.dataset.signal = ''
         clearTimeout(timer)
+        launch = 'manual'
+        syncFlight()
+        button.dataset.signal = ''
         timer = window.setTimeout(() => {
           delete button.dataset.signal
         }, 850)

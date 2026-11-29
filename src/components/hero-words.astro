@@ -1,0 +1,23 @@
+---
+interface Props {
+  text: string
+}
+
+const { text } = Astro.props
+---
+
+<span class="hero-phrase">
+  <span class="sr-only">{text}</span>
+  <span aria-hidden="true">
+    {
+      text.split(' ').map((word, index) => (
+        <>
+          {index > 0 && ' '}
+          <span class="hero-word" style={`--word-index: ${index}`}>
+            {word}
+          </span>
+        </>
+      ))
+    }
+  </span>
+</span>
