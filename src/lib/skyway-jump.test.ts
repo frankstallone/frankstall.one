@@ -15,19 +15,17 @@ it.each([
     portrait: false,
     aspect: 2048 / 1159,
     elbow: [0.462, 0.663],
-    bendBeat: [0.462, 0.663],
     lamp: [0.565, 0.492],
   },
   {
     portrait: true,
     aspect: 1008 / 1351,
     elbow: [0.425, 0.899],
-    bendBeat: [0.542, 0.861],
     lamp: [0.758, 0.727],
   },
 ])(
   'follows the lamp bend and accelerates through the crossing (portrait=$portrait)',
-  ({ portrait, aspect, elbow, bendBeat, lamp }) => {
+  ({ portrait, aspect, elbow, lamp }) => {
     const frames = Array.from({ length: 321 }, (_, i) =>
       sampleFlight(portrait, i / 100),
     )
@@ -43,23 +41,23 @@ it.each([
     expect(frames[0].center[0]).toBeGreaterThan(elbow[0])
     expect(lampIndex).toBeGreaterThan(elbowIndex)
 
-    expect(distance(frames[176].center, bendBeat)).toBeLessThan(0.005)
-    expect(distance(frames[236].center, lamp)).toBeLessThan(0.005)
+    expect(frames[elbowIndex].turn).toBeGreaterThan(0.25)
+    expect(frames[lampIndex].turn).toBe(1)
 
-    // Lateral travel varies as the lane turns toward the camera. Apparent
-    // size keeps accelerating in depth, even at the apex of the turn.
-    let previousGrowth = 1
+    // Measure along the bend. An endpoint chord cuts across the portrait
+    // hairpin and undercounts the distance the car actually traveled.
     let previousTravel = 0
-    for (let i = 10; i < frames.length; i += 10) {
+    let previousGrowth = 1
+    let travel = 0
+    for (let i = 1; i < frames.length; i++) {
+      travel += distance(frames[i].center, frames[i - 1].center)
+      if (i % 10 !== 0) continue
+      expect(travel).toBeGreaterThan(previousTravel)
       const growth = frames[i].width / frames[i - 10].width
-      expect(growth).toBeGreaterThan(1)
-      if (i <= 290) expect(growth).toBeGreaterThan(previousGrowth)
+      expect(growth).toBeGreaterThan(previousGrowth)
+      previousTravel = travel
       previousGrowth = growth
-      if (i >= 280) {
-        const travel = distance(frames[i].center, frames[i - 10].center)
-        expect(travel).toBeGreaterThan(previousTravel)
-        previousTravel = travel
-      }
+      travel = 0
     }
   },
 )

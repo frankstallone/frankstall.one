@@ -1,4 +1,4 @@
-import { CubicInterpolant, SplineCurve, Vector2 } from 'three'
+import { SplineCurve, Vector2 } from 'three'
 
 type Point = [number, number]
 
@@ -28,11 +28,8 @@ type Storyboard = {
   lamps: Point[]
   crossing: Axles
   exit: Axles
-  speed: number
-  acceleration: number
-  approachRate: number
-  finalSurge: number
-  bendSeconds: number
+  closingRate: number
+  bendLamp: number
   distantWidth: number
   crossingWidth: number
 }
@@ -61,11 +58,8 @@ const wide: Storyboard = {
     front: [1.279708, -0.927454],
     span: [0.325773, 0.199387],
   },
-  speed: 0.9,
-  acceleration: 3.7,
-  approachRate: 16,
-  finalSurge: 0.15,
-  bendSeconds: 1.77,
+  closingRate: 4.5,
+  bendLamp: 3,
   distantWidth: 0.03,
   crossingWidth: 0.34,
 }
@@ -92,11 +86,8 @@ const phone: Storyboard = {
     front: [1.112291, -0.616383],
     span: [0.643791, -0.062742],
   },
-  speed: 0.97,
-  acceleration: 3.5,
-  approachRate: 5,
-  finalSurge: 0,
-  bendSeconds: 1.23,
+  closingRate: 4.1,
+  bendLamp: 2,
   distantWidth: 0.046,
   crossingWidth: 0.56,
 }
@@ -110,18 +101,24 @@ function smoothstep(start: number, end: number, seconds: number) {
   return t * t * (3 - 2 * t)
 }
 
+// Normalized perspective travel with a prescribed end speed relative to
+// average speed. Equal time steps cover more distance as the camera gets closer.
+function perspectiveTravel(u: number, speedRatio: number) {
+  return u / (1 + (speedRatio - 1) * (1 - u))
+}
+
 // The axles and tire centers each project along one line from ignition on.
 // Grow along those lines as the distance to the street-level camera collapses.
-function straightFlight(board: Storyboard, seconds: number): Axles {
+function departureProgress(board: Storyboard, seconds: number) {
   const t = Math.min(seconds, exitSeconds) - crossingSeconds
-  const rate = board.approachRate
-  const distance =
-    t < 0
-      ? (board.speed * Math.expm1(rate * t)) / rate
-      : board.speed * t +
-        board.acceleration * t * t +
-        board.finalSurge * (Math.max(0, t - 0.2) / 0.13) ** 2
-  const progress = distance / (board.crossing.rear[1] - board.exit.rear[1])
+  return (
+    Math.expm1(board.closingRate * t) /
+    Math.expm1(board.closingRate * (exitSeconds - crossingSeconds))
+  )
+}
+
+function straightFlight(board: Storyboard, seconds: number): Axles {
+  const progress = departureProgress(board, seconds)
   return {
     rear: lerp(board.crossing.rear, board.exit.rear, progress),
     front: lerp(board.crossing.front, board.exit.front, progress),
@@ -129,17 +126,14 @@ function straightFlight(board: Storyboard, seconds: number): Axles {
   }
 }
 
-function centerAt(board: Storyboard, seconds: number) {
-  const { rear, front } = straightFlight(board, seconds)
-  return lerp(rear, front, 0.5)
-}
-
 function buildApproach(board: Storyboard) {
-  const lock = centerAt(board, straightenSeconds)
-  const next = centerAt(board, straightenSeconds + 0.001)
+  const crossing = lerp(board.crossing.rear, board.crossing.front, 0.5)
+  const exit = lerp(board.exit.rear, board.exit.front, 0.5)
+  const lockProgress = departureProgress(board, straightenSeconds)
+  const lock = lerp(crossing, exit, lockProgress)
   const tangent = new Vector2(
-    (next[0] - lock[0]) * board.aspect,
-    next[1] - lock[1],
+    (exit[0] - crossing[0]) * board.aspect,
+    exit[1] - crossing[1],
   )
   const lampCenters = board.lamps.map(
     ([x, y]) => new Vector2(x * board.aspect, y),
@@ -151,35 +145,31 @@ function buildApproach(board: Storyboard) {
     end.clone().addScaledVector(tangent, -leadIn / tangent.length()),
     end,
   ])
-  // Pin traveled distance to the four clean storyboard beats. A turn toward
-  // the lens projects less motion across the sky while body size keeps rising.
-  const segments = curve.points.length - 1
   const subdivisions = 64
-  curve.arcLengthDivisions = segments * subdivisions
-  const lengths = curve.getLengths()
-  const pathLength = curve.getLength()
-  const indices = [0, 1, 3, board === phone ? 4 : 5, segments]
-  const distances = indices.map(
-    (index) => lengths[index * subdivisions] / pathLength,
-  )
-  const times = [0, 1.08, 1.76, 2.36, straightenSeconds]
-  // The last cubic tangent meets the independently projected overhead flight.
-  const endRate = (tangent.length() * 1000) / pathLength
-  const lastRate = (1 - distances[3]) / (straightenSeconds - times[3])
-  const firstRate = distances[1] / times[1]
-  const pace = new CubicInterpolant(
-    new Float64Array([-1, ...times, straightenSeconds + 0.1]),
-    new Float64Array([
-      firstRate * 0.55,
-      ...distances,
-      1 + (2 * endRate - lastRate) * 0.1,
-    ]),
-    1,
-  )
-  return (t: number) => {
-    const distance = pace.evaluate(t)[0]
+  curve.arcLengthDivisions = (curve.points.length - 1) * subdivisions
+  const length = curve.getLength()
+  const elbow = curve.getLengths()[board.bendLamp * subdivisions] / length
+  const lockSpeed =
+    (tangent.length() *
+      board.closingRate *
+      Math.exp(board.closingRate * (straightenSeconds - crossingSeconds))) /
+    Math.expm1(board.closingRate * (exitSeconds - crossingSeconds))
+  const speedRatio = (lockSpeed * straightenSeconds) / length
+
+  // A steady distant approach plus perspective growth. Choosing the
+  // denominator from the exit velocity makes both speeds equal at the join.
+  const perspective = 0.55
+  const perspectiveSpeed = 1 + (speedRatio - 1) / perspective
+  return (seconds: number) => {
+    const u = seconds / straightenSeconds
+    const distance =
+      (1 - perspective) * u +
+      perspective * perspectiveTravel(u, perspectiveSpeed)
     const position = curve.getPointAt(distance)
-    return [position.x / board.aspect, position.y] as Point
+    return {
+      center: [position.x / board.aspect, position.y] as Point,
+      turn: smoothstep(elbow - 0.14, elbow + 0.055, distance),
+    }
   }
 }
 
@@ -216,12 +206,18 @@ function approachAxles(
   }
 }
 
-function bodyWidth(board: Storyboard, seconds: number) {
-  const t = Math.max(0, Math.min(1, seconds / crossingSeconds))
-  return (
-    board.distantWidth *
-    (board.crossingWidth / board.distantWidth) ** (0.54 * t + 0.46 * t ** 6)
-  )
+function approachWidth(board: Storyboard, seconds: number) {
+  const u = Math.min(1, seconds / crossingSeconds)
+  const magnification = board.crossingWidth / board.distantWidth
+  const crossingAxle = board.crossing.front[1] - board.crossing.rear[1]
+  const exitAxle = board.exit.front[1] - board.exit.rear[1]
+  // Match the rate of projected wheelbase growth as the nose crosses overhead.
+  const crossingGrowth =
+    ((exitAxle / crossingAxle - 1) * board.closingRate) /
+    Math.expm1(board.closingRate * (exitSeconds - crossingSeconds))
+  const speedRatio =
+    (crossingGrowth * crossingSeconds) / Math.log(magnification)
+  return board.distantWidth * magnification ** perspectiveTravel(u, speedRatio)
 }
 
 // All returned coordinates are photograph UV with the origin at the top left.
@@ -229,12 +225,13 @@ function bodyWidth(board: Storyboard, seconds: number) {
 export function sampleFlight(portrait: boolean, seconds: number): FlightSample {
   const board = portrait ? phone : wide
   const t = Math.max(0, seconds)
-  const size = bodyWidth(board, t)
-  const turn = smoothstep(board.bendSeconds - 0.3, board.bendSeconds + 0.3, t)
+  const size = approachWidth(board, t)
+  let turn = 1
   let axles: Axles
   if (t < straightenSeconds) {
-    const center = (portrait ? phoneApproach : wideApproach)(t)
-    axles = approachAxles(board, center, size, turn, t)
+    const approach = (portrait ? phoneApproach : wideApproach)(t)
+    turn = approach.turn
+    axles = approachAxles(board, approach.center, size, turn, t)
   } else {
     axles = straightFlight(board, t)
   }
@@ -252,12 +249,7 @@ export function sampleFlight(portrait: boolean, seconds: number): FlightSample {
     center: toPhoto(lerp(rear, front, 0.5)),
     width: width / board.photoWidth,
     turn,
-    bank:
-      0.12 *
-      Math.sin(
-        Math.PI *
-          smoothstep(board.bendSeconds - 0.5, board.bendSeconds + 0.5, t),
-      ),
+    bank: 0.12 * Math.sin(Math.PI * turn),
     rear: toPhoto(rear),
     front: toPhoto(front),
     wheels: [
