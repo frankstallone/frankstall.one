@@ -155,42 +155,22 @@
     display: block;
     position: absolute;
     inset: 0;
-    transform-origin: var(--wide-origin);
-    animation: skyway-pass var(--flight-duration) linear 1.2s both;
-    animation-timing-function: var(--flight-approach);
+    transform-origin: top left;
+    animation: skyway-lamps-wide var(--flight-duration) linear 1.2s both;
     pointer-events: none;
   }
 
   .skyway-plane:not([data-flight-ready]) .skyway-headlights::before {
     content: '';
     position: absolute;
-    left: var(--wide-left);
-    top: var(--wide-top);
-    width: var(--wide-width);
+    left: 0;
+    top: 0;
+    width: 100%;
     aspect-ratio: 5 / 1;
     translate: -50% -50%;
     background:
       radial-gradient(ellipse 11% 24% at 22% 50%, white 10%, transparent),
       radial-gradient(ellipse 11% 24% at 78% 50%, white 10%, transparent);
-  }
-}
-
-@keyframes skyway-pass {
-  0% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  12% {
-    opacity: 1;
-  }
-  63.99% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  64%,
-  100% {
-    opacity: 0;
-    transform: scale(1);
   }
 }
 
@@ -222,13 +202,7 @@
   }
 
   .skyway-headlights {
-    transform-origin: var(--portrait-origin);
-  }
-
-  .skyway-plane:not([data-flight-ready]) .skyway-headlights::before {
-    left: var(--portrait-left);
-    top: var(--portrait-top);
-    width: var(--portrait-width);
+    animation-name: skyway-lamps-portrait;
   }
 }
 

@@ -11,7 +11,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createSkywayJump } from './skyway-jump'
-import { portraitLane, wideLane } from './skyway-lanes'
+import { flashSeconds } from './skyway-lanes'
 import { createSkywayFlight } from './skyway-flight'
 import { createGatewayModel, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
@@ -40,7 +40,7 @@ export async function createBeaconView(
     .closest('.home-hero')!
     .querySelector<HTMLElement>('.skyway-flash')!
   const timeline = host.querySelector('.skyway-headlights')!.getAnimations()[0]
-  const lane = portrait ? portraitLane : wideLane
+  const delay = timeline?.effect?.getTiming().delay ?? 0
   const size = portrait ? 'portrait' : 'wide'
   await Promise.all([photo.decode(), sign.decode()])
   const [maskImage, plateImage, fuelImage] = await Promise.all([
@@ -87,26 +87,37 @@ export async function createBeaconView(
   const model = createGatewayModel(sign)
   const gateway = model.group
   const signCenter = new Vector2()
-  const jump = createSkywayJump(lane, width / height, photograph, fuelMap)
+  const jump = createSkywayJump(portrait, width / height, photograph, fuelMap)
   scene.add(background, gateway, jump.corona, jump.mesh)
-  // Upload the fuel and compile the dormant jump materials before the
-  // approach. The first electrical arc must not pause the flight on mobile.
-  renderer.initTexture(fuelMap)
-  await renderer.compileAsync(scene, camera)
-  let disposed = false
-  let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
-  void createSkywayFlight(lane, width, height, photograph)
-    .then((ready) => {
-      if (disposed) return ready.dispose()
-      flight = ready
-      scene.add(ready.car)
-      host.dataset.flightReady = ''
-    })
-    .catch(() => {
-      // The CSS headlamps carry the approach if the mesh cannot load.
-    })
+  // Keep the CSS headlamps if the body materials fail to load.
+  const flight = await createSkywayFlight(
+    portrait,
+    width,
+    height,
+    photograph,
+  ).catch(() => undefined)
+  if (flight) scene.add(flight.car)
+  function releaseScene() {
+    flight?.dispose()
+    jump.dispose()
+    background.geometry.dispose()
+    air.dispose()
+    model.dispose()
+    fuelMap.dispose()
+    windMask.dispose()
+    photograph.dispose()
+    renderer.dispose()
+  }
+  // Compile both effect passes before the car enters the frame.
+  try {
+    renderer.initTexture(fuelMap)
+    if (flight) renderer.initTexture(flight.car.material.uniforms.body.value)
+    await renderer.compileAsync(scene, camera)
+  } catch (error) {
+    releaseScene()
+    throw error
+  }
   canvas.setAttribute('aria-hidden', 'true')
-  photo.parentElement!.after(canvas)
   function resize() {
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, 2, 3072 / host.clientWidth),
@@ -126,7 +137,6 @@ export async function createBeaconView(
       ((plane.bottom - box.top - box.height / 2) / plane.height) * height,
     )
   }
-  resize()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   // A shorter viewport can recrop a fixed-width plane without resizing it.
@@ -139,9 +149,12 @@ export async function createBeaconView(
   let lastExposure = 0
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
-    // Follow the display cadence during the final charge so the fastest
-    // part of the approach doesn't skip every other available frame.
-    if (!jump.corona.visible && now - previous < 1000 / 32) return
+    const milliseconds = Number(timeline?.currentTime ?? 0)
+    const seconds = (milliseconds - delay) / 1000
+    // Give the close pass every available frame. The wind and the distant
+    // approach need fewer draws once the foreground has cleared.
+    const closePass = seconds >= 2.36 && seconds <= flashSeconds + 0.4
+    if (!closePass && now - previous < 1000 / 32) return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
     elapsed += dt
@@ -168,9 +181,8 @@ export async function createBeaconView(
     )
     model.signal.value +=
       ((button.hasAttribute('data-signal') ? 1 : 0) - model.signal.value) * ease
-    const progress = timeline?.effect?.getComputedTiming().progress ?? -1
-    flight?.update(progress)
-    const exposure = jump.update(progress)
+    flight?.update(seconds)
+    const exposure = jump.update(seconds)
     if (exposure !== lastExposure) {
       flash.style.opacity = String(exposure)
       lastExposure = exposure
@@ -185,6 +197,11 @@ export async function createBeaconView(
       targetY = -y * 0.17
     },
     setActive(active) {
+      if (active && !canvas.isConnected) {
+        photo.parentElement!.after(canvas)
+        if (flight) host.dataset.flightReady = ''
+        resize()
+      }
       if (active && !frame) {
         previous = performance.now() - 32
         frame = requestAnimationFrame(draw)
@@ -197,23 +214,14 @@ export async function createBeaconView(
       }
     },
     dispose() {
-      disposed = true
-      if (flight) {
+      if (canvas.isConnected) {
         delete host.dataset.flightReady
-        flight.dispose()
+        flash.style.removeProperty('opacity')
       }
       cancelAnimationFrame(frame)
       observer.disconnect()
       window.removeEventListener('resize', resize)
-      flash.style.removeProperty('opacity')
-      jump.dispose()
-      background.geometry.dispose()
-      air.dispose()
-      model.dispose()
-      fuelMap.dispose()
-      windMask.dispose()
-      photograph.dispose()
-      renderer.dispose()
+      releaseScene()
       canvas.remove()
     },
   }

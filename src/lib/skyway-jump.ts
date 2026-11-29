@@ -1,166 +1,185 @@
 import { MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from 'three'
 import type { Texture } from 'three'
-import { tireFireShader } from './skyway-fire'
 import {
-  approachScale,
-  flightSeconds,
-  jumpProgress,
-  type FlightLane,
+  crossingSeconds,
+  exitSeconds,
+  flashSeconds,
+  ignitionSeconds,
+  sampleFlight,
 } from './skyway-lanes'
+import { tireFireShader } from './skyway-fire'
 
-// Coordinates use the picture height as one unit, with y increasing downward.
-// Each rail projects from the vanishing point through one front wheel.
-const fragmentShader = `
-  uniform sampler2D photo;
-  uniform float aspect, age, approach, charge, carWidth;
-  uniform vec2 horizon, jump;
-  varying vec2 uvArt;
-
-  float hash(vec2 p) {
-    vec3 q = fract(p.xyx * vec3(.1031, .11369, .13787));
-    q += dot(q, q.yzx + 19.19);
-    return fract((q.x + q.y) * q.z);
-  }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1,0)), f.x),
-               mix(hash(i + vec2(0,1)), hash(i + 1.0), f.x), f.y);
-  }
-
-  ${tireFireShader}
-
+// Measure both axes in picture heights. Crop the effect quads to their visible
+// bounds so a phone only shades the hot air and the two narrow tire paths.
+const vertexShader = `
+  uniform float aspect;
+  uniform vec2 boundsMin, boundsMax;
+  varying vec2 p;
   void main() {
-    vec2 p = vec2(uvArt.x * aspect, 1.0 - uvArt.y);
-    vec4 light = vec4(0.);
-    if (age >= 0.) {
-      light = tireFire(p, -1.) + tireFire(p, 1.);
-    }
-    if (charge > .001) {
-      vec2 center = mix(horizon, jump, approach);
-      vec2 q = (p - center) / max(.012, carWidth * approach);
-      // Two electrodes beneath the headlamps discharge along the bumper.
-      // Keep the centre grille and glass clear until the actual exposure peak.
-      float side = sign(q.x);
-      float span = abs(q.x);
-      vec2 crawl = vec2(span*29.0, age*15.0 + side*37.0);
-      float kink = (noise(crawl)-.5)*.046 + (noise(crawl*3.7)-.5)*.018;
-      float cable = q.y - .082 - kink - .013*cos(span*15.0);
-      float band = smoothstep(.08,.18,span) * (1.-smoothstep(.31,.43,span));
-      float core = exp(-abs(cable)*320.) * band;
-      float branch = abs(cable + (.26-span)*.43 + .009*sin(span*79.+age*12.));
-      core += exp(-branch*360.)*.68*smoothstep(.16,.20,span)*(1.-smoothstep(.23,.27,span));
-      float spill = exp(-abs(cable)*57.) * band;
-      float energy = charge * min(.97, core + .56*spill);
-      vec3 arc = mix(vec3(.20,.55,1.), vec3(.90,.97,1.), min(1.,core));
-      light = vec4(arc*energy, energy) + light*(1.-energy);
-      float burst = step(0.,age) * (1.-smoothstep(.04,.33,age));
-      float radius = mix(.026,.76,smoothstep(-.18,.04,age));
-      float bloom = burst * exp(-dot(p-center,p-center)/(radius*radius));
-      vec3 optics = mix(vec3(.49,.62,1.), vec3(.99,.98,1.), bloom);
-      light = vec4(optics*bloom,bloom) + light*(1.-bloom);
-    }
-    if (light.a < .002) discard;
-    gl_FragColor = vec4(light.rgb/light.a, min(1.,light.a));
+    p = mix(boundsMin, boundsMax, vec2(uv.x, 1.-uv.y));
+    gl_Position = vec4(p.x / aspect * 2. - 1., 1. - p.y * 2., .3, 1.);
   }`
 
-// In the film reference the blue vapour outlines the car from behind. Render
-// that light at a separate depth so neither glass nor steel is painted blue.
 const coronaFragment = `
-  uniform float aspect, age, charge, carWidth, approach;
-  uniform vec2 horizon, jump;
   uniform sampler2D photo;
-  varying vec2 uvArt;
+  uniform float aspect, seconds, charge, radius;
+  uniform vec2 nose;
+  varying vec2 p;
 
   void main() {
-    vec2 p = vec2(uvArt.x*aspect, 1.-uvArt.y);
-    vec2 center = mix(horizon, jump, approach);
-    vec2 q = (p-center)/max(.012, carWidth*approach);
-    vec2 radius = (q+vec2(0.,.015))*vec2(1.8,3.4);
-    float r2 = dot(radius,radius);
-    if (r2 > 4.5) discard;
-    // The illuminated cloud folds inherit the plate's luminance. Warped
-    // waves give the ion front its own irregular edge around the silhouette.
-    float drift = age*2.1;
-    vec2 curl = radius*4.9;
-    curl += .68*sin(curl.yx*1.37+vec2(drift,-drift));
-    float wisps = .5 + .24*sin(curl.x+curl.y*1.8) + .17*sin(curl.y*2.5-curl.x)
-                       + .09*sin(curl.x*4.1+curl.y*1.7-drift);
-    float thickness = exp(-r2*(1.6-.85*wisps));
-    float cloud = dot(texture2D(photo,uvArt).rgb, vec3(.21,.72,.07));
-    float alpha = charge * thickness * (.39+.60*wisps+.43*sqrt(cloud));
-    vec3 glow = mix(vec3(.12,.37,.90),vec3(.30,.76,1.),thickness*wisps);
-    gl_FragColor = vec4(glow, min(alpha,.92));
+    vec2 q = (p - nose) / radius * vec2(1., 1.26);
+    float distance2 = dot(q, q);
+    if (distance2 > 4.) discard;
+    vec2 uv = vec2(p.x/aspect, 1.-p.y);
+    float sky = dot(texture2D(photo,uv).rgb,vec3(.21,.72,.07));
+    float wisps = .5 + .5*sin(q.x*9. + sin(q.y*11.-seconds*.8));
+    float spill = charge * exp(-distance2*1.4) * (.20 + .24*pow(sky,.24));
+    gl_FragColor = vec4(mix(vec3(.28,.55,.95),vec3(.38,.67,1.),wisps*.35),spill);
   }`
 
 export function createSkywayJump(
-  lane: FlightLane,
+  portrait: boolean,
   aspect: number,
   photo: Texture,
   fuelMap: Texture,
 ) {
-  const uniforms = {
-    photo: { value: photo },
-    fuelMap: { value: fuelMap },
+  const point = ([x, y]: readonly number[]) => new Vector2(x * aspect, y)
+  const crossing = sampleFlight(portrait, crossingSeconds)
+  const final = sampleFlight(portrait, exitSeconds)
+  const ends = final.wheels.map(point)
+  const starts = crossing.wheels.map((wheel, i) => {
+    // The discharge catches the short length of fuel directly aft of each
+    // tire. Extend each wheel's projected ray to the first ignition mark.
+    const anchor = point(wheel)
+    const back = (portrait ? 0.075 : 0.09) / (crossing.rear[1] - final.rear[1])
+    return anchor.addScaledVector(anchor.clone().sub(ends[i]), back)
+  })
+  const widths = new Vector2(
+    Math.max(0.001, starts[0].distanceTo(starts[1]) * 0.052),
+    ends[0].distanceTo(ends[1]) * 0.16,
+  )
+  const trackDirections = ends.map((end, i) =>
+    end.clone().sub(starts[i]).normalize(),
+  )
+  const clock = { value: 0 }
+  const fire = {
     aspect: { value: aspect },
-    horizon: {
-      value: new Vector2(lane.vanishing[0] * aspect, lane.vanishing[1]),
+    fuelMap: { value: fuelMap },
+    age: clock,
+    starts: { value: starts },
+    directions: { value: trackDirections },
+    lengths: {
+      value: new Vector2(
+        starts[0].distanceTo(ends[0]),
+        starts[1].distanceTo(ends[1]),
+      ),
     },
-    jump: { value: new Vector2(lane.jump[0] * aspect, lane.jump[1]) },
-    carWidth: { value: lane.width * aspect },
-    age: { value: 0 },
-    approach: { value: 0 },
-    charge: { value: 0 },
+    lit: { value: new Vector2() },
+    widths: { value: widths },
+    strength: { value: 0 },
+    boundsMin: { value: new Vector2() },
+    boundsMax: { value: new Vector2() },
   }
-  const material = new ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: `varying vec2 uvArt;
-      void main() { uvArt=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader,
-  })
+  const cloud = {
+    aspect: { value: aspect },
+    photo: { value: photo },
+    nose: { value: new Vector2() },
+    radius: { value: 0 },
+    seconds: clock,
+    charge: { value: 0 },
+    boundsMin: { value: new Vector2() },
+    boundsMax: { value: new Vector2() },
+  }
   const geometry = new PlaneGeometry(2, 2)
-  const mesh = new Mesh(geometry, material)
-  // The orthographic sky plate is at clip-space z=.5. Place the luminous
-  // vapour in front of the plate and behind the car and the gateway.
-  const coronaMaterial = new ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec2 uvArt;
-      void main() { uvArt=uv; gl_Position=vec4(position.xy,.3,1.); }`,
-    fragmentShader: coronaFragment,
-  })
-  const corona = new Mesh(geometry, coronaMaterial)
-  corona.frustumCulled = false
-  corona.renderOrder = -1
-  corona.visible = false
-  mesh.frustumCulled = false
-  mesh.renderOrder = 10
-  mesh.visible = false
+  const layer = (
+    uniforms: typeof cloud | typeof fire,
+    fragmentShader: string,
+    order: number,
+  ) => {
+    const material = new ShaderMaterial({
+      uniforms,
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    })
+    const mesh = new Mesh(geometry, material)
+    mesh.renderOrder = order
+    mesh.frustumCulled = false
+    mesh.visible = false
+    return mesh
+  }
+  const corona = layer(cloud, coronaFragment, -1.75)
+  const mesh = layer(fire, tireFireShader, 1)
+  const wheelAt = new Vector2()
+  const rear = new Vector2()
+
   return {
     mesh,
     corona,
-    update(progress: number) {
-      const age = (progress - jumpProgress) * flightSeconds
-      mesh.visible = age > -1.15 && progress < 1
-      corona.visible = mesh.visible && age < 0.21
-      if (!mesh.visible) return 0
-      uniforms.age.value = age
-      uniforms.approach.value = approachScale(progress)
-      const charge = MathUtils.smoothstep(age, -1.15, -0.02)
-      uniforms.charge.value =
-        charge * (1 - MathUtils.smoothstep(age, 0.04, 0.28))
-      // The unmasked hero layer carries this single exposure peak across the
-      // type, roofs and feathered image edges as well as the WebGL canvas.
-      return age < 0 ? 0 : 1 - MathUtils.smoothstep(age, 0.055, 0.37)
+    update(seconds: number) {
+      const age = seconds - flashSeconds
+      clock.value = age
+      mesh.visible = seconds > ignitionSeconds && age < 2.6
+      corona.visible = seconds > 2.42 && seconds < exitSeconds
+      if (mesh.visible || corona.visible) {
+        const pose = sampleFlight(portrait, Math.min(seconds, exitSeconds))
+        if (corona.visible) {
+          const nose = cloud.nose.value.set(
+            pose.front[0] * aspect,
+            pose.front[1],
+          )
+          rear.set(pose.rear[0] * aspect, pose.rear[1])
+          const radius = Math.max(0.042, nose.distanceTo(rear) * 0.88)
+          cloud.radius.value = radius
+          cloud.charge.value = pose.charge
+          cloud.boundsMin.value.set(
+            Math.max(0, nose.x - 2 * radius),
+            Math.max(0, nose.y - 2 * radius),
+          )
+          cloud.boundsMax.value.set(
+            Math.min(aspect, nose.x + 2 * radius),
+            Math.min(1, nose.y + 2 * radius),
+          )
+        }
+        if (mesh.visible) {
+          const min = fire.boundsMin.value.set(Infinity, Infinity)
+          const max = fire.boundsMax.value.set(-Infinity, -Infinity)
+          let margin = 0
+          for (let i = 0; i < 2; i++) {
+            const [x, y] = pose.wheels[i]
+            wheelAt.set(x * aspect, y)
+            min.min(starts[i]).min(wheelAt)
+            max.max(starts[i]).max(wheelAt)
+            const length = wheelAt.sub(starts[i]).dot(trackDirections[i])
+            fire.lit.value.setComponent(i, length)
+            margin = Math.max(
+              margin,
+              MathUtils.lerp(
+                widths.x,
+                widths.y,
+                length / fire.lengths.value.getComponent(i),
+              ),
+            )
+          }
+          min.addScalar(-margin * 2.7)
+          max.addScalar(margin * 2.7)
+          min.set(Math.max(0, min.x), Math.max(0, min.y))
+          max.set(Math.min(aspect, max.x), Math.min(1, max.y))
+          fire.strength.value = MathUtils.smoothstep(
+            seconds,
+            ignitionSeconds,
+            crossingSeconds,
+          )
+        }
+      }
+      return age < 0 ? 0 : 1 - MathUtils.smoothstep(age, 0.045, 0.27)
     },
     dispose() {
       geometry.dispose()
-      coronaMaterial.dispose()
-      material.dispose()
+      corona.material.dispose()
+      mesh.material.dispose()
     },
   }
 }
