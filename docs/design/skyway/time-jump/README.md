@@ -1,5 +1,7 @@
 # DeLorean time jump
 
+The [overhead flyover storyboard](overhead-pass/README.md) explores the next pass. The DeLorean follows the beacon curve, accelerates over a street-level observer, and disappears after its tail clears the top of the frame.
+
 ![Four Seedream frames show the same Hill Valley sky during a head-on approach, electrical charge, white flash and twin tire flames.](storyboard.webp)
 
 Higgsfield Seedream 5.0 Pro generated these four stills using the current wide hero and Hill Valley sign as the camera reference. The approach follows the camera axis. Two tire paths recede from the foreground toward the same point in the sky.
