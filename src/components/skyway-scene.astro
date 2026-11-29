@@ -6,7 +6,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
   <skyway-beacon class="skyway-plane">
     <picture aria-hidden="true">
       <source
-        media="(width < 47.5rem) and (orientation: portrait)"
+        media="(orientation: portrait)"
         srcset="/media/skyway/beacons-portrait.webp"
       />
       <img
@@ -19,6 +19,13 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         fetchpriority="high"
       />
     </picture>
+    <img
+      class="skyway-gateway"
+      src="/media/skyway/gateway.webp"
+      width="1075"
+      height="1050"
+      alt=""
+    />
     <span
       class="skyway-headlights"
       aria-hidden="true"
@@ -42,9 +49,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
     connectedCallback() {
       const button = this.querySelector('button')!
       const lights = this.querySelector<HTMLElement>('.skyway-headlights')!
-      const portrait = matchMedia(
-        '(width < 47.5rem) and (orientation: portrait)',
-      )
+      const portrait = matchMedia('(orientation: portrait)')
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
       const options = { signal: events.signal }

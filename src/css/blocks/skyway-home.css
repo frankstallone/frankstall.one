@@ -131,7 +131,8 @@
 
 @keyframes descend-to-street {
   from {
-    transform: scale(1.036) translateY(-31.31%);
+    transform: translateX(min(0px, calc((100cqw - 100%) / 2))) scale(1.036)
+      translateY(-31.31%);
   }
   94% {
     opacity: 1;
@@ -587,7 +588,7 @@
 }
 
 /* The live portrait photograph occupies the top 1700 rows of this panorama. */
-@media (width < 47.5rem) and (orientation: portrait) {
+@media (orientation: portrait) {
   .street-camera {
     background-image: url('/media/skyway/street-portrait.webp');
   }

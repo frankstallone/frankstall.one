@@ -22,9 +22,7 @@
       const pages = this.closest('main')?.querySelector('.paper-pages')
       if (!pages) return
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-      const portrait = matchMedia(
-        '(width < 47.5rem) and (orientation: portrait)',
-      )
+      const portrait = matchMedia('(orientation: portrait)')
       const events = new AbortController()
       let view: Awaited<ReturnType<typeof createStreetReflections>> | undefined
       let wanted = false,

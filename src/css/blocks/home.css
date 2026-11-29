@@ -29,7 +29,7 @@
 }
 
 .skyway-plane picture,
-.skyway-plane img,
+.skyway-plane picture img,
 .skyway-plane > canvas {
   display: block;
   width: 100%;
@@ -42,12 +42,25 @@
   pointer-events: none;
 }
 
+.skyway-gateway {
+  position: absolute;
+  left: 69.6%;
+  top: max(7%, calc((100% - 100svh) / 2 + clamp(4rem, 8svh, 7rem)));
+  width: min(20.5%, 39svh);
+  height: auto;
+  pointer-events: none;
+}
+
+.skyway-plane > canvas[data-gateway-ready] + .skyway-gateway {
+  visibility: hidden;
+}
+
 .skyway-lamp {
   position: absolute;
-  left: 66%;
-  top: 7%;
-  width: 28%;
-  height: 50%;
+  left: 85.5%;
+  top: 34%;
+  width: 13.3%;
+  height: 23.75%;
   padding: 0;
   border: 0;
   background: transparent;
@@ -223,7 +236,16 @@ skyway-beacon:not(:defined) .skyway-lamp {
   }
 }
 
-@media (width < 47.5rem) and (orientation: portrait) {
+/* Keep the gateway and the signal inside the opening crop on squarer screens. */
+@media (orientation: landscape) and (max-aspect-ratio: 16/9) {
+  .skyway-plane {
+    left: auto;
+    right: 0;
+    translate: 0 -50%;
+  }
+}
+
+@media (orientation: portrait) {
   .skyway-plane {
     left: auto;
     right: 0;
@@ -233,10 +255,16 @@ skyway-beacon:not(:defined) .skyway-lamp {
   }
 
   .skyway-lamp {
-    left: 54%;
-    top: 5%;
-    width: 45%;
-    height: 36.5%;
+    left: 81.6%;
+    top: 26.1%;
+    width: 18%;
+    height: 14.6%;
+  }
+
+  .skyway-gateway {
+    left: 51%;
+    top: 8.1%;
+    width: 35%;
   }
 
   .skyway-headlights {

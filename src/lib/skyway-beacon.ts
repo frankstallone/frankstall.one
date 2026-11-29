@@ -35,8 +35,9 @@ export async function createBeaconView(
   portrait: boolean,
 ): Promise<BeaconView> {
   const photo = host.querySelector('picture img') as HTMLImageElement
+  const sign = host.querySelector<HTMLImageElement>('.skyway-gateway')!
   const size = portrait ? 'portrait' : 'wide'
-  await photo.decode()
+  await Promise.all([photo.decode(), sign.decode()])
   const [atlasImage, maskImage, plateImage] = await Promise.all([
     loadImage(`/media/skyway/beacon-${size}-relief.webp`),
     loadImage(`/media/skyway/breeze-${size}.png`),
@@ -101,7 +102,19 @@ export async function createBeaconView(
   const beacon = new Mesh(lamp, material)
   const centerX = width * (patch.x + patch.z / 2)
   const centerY = height * (patch.y + patch.w / 2)
-  scene.add(background, beacon)
+  const signTexture = new Texture(sign)
+  signTexture.colorSpace = SRGBColorSpace
+  signTexture.needsUpdate = true
+  const gateway = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({
+      map: signTexture,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  const signCenter = new Vector2()
+  scene.add(background, beacon, gateway)
   let disposed = false
   let flight: Awaited<ReturnType<typeof createSkywayFlight>> | undefined
   void createSkywayFlight(host, portrait)
@@ -121,38 +134,59 @@ export async function createBeaconView(
       Math.min(window.devicePixelRatio, 2, 2048 / host.clientWidth),
     )
     renderer.setSize(host.clientWidth, host.clientHeight, false)
+    // Read the responsive art direction from the visible fallback's layout.
+    const plane = host.getBoundingClientRect()
+    const box = sign.getBoundingClientRect()
+    gateway.scale.set(
+      (box.width / plane.width) * width,
+      (box.height / plane.height) * height,
+      1,
+    )
+    signCenter.set(
+      ((box.left + box.width / 2 - plane.left) / plane.width) * width,
+      ((plane.bottom - box.top - box.height / 2) / plane.height) * height,
+    )
   }
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(host)
+  // A shorter viewport can recrop a fixed-width plane without resizing it.
+  window.addEventListener('resize', resize)
   let targetX = 0,
     targetY = 0
   let frame = 0,
     previous = 0,
     elapsed = 0
+  function sway(mesh: Mesh, x: number, y: number, z: number, response: number) {
+    const phase = (x / width) * 4 + (y / height) * 2.5
+    const gust =
+      Math.sin(elapsed * 0.76 - phase) +
+      0.36 * Math.sin(elapsed * 1.13 - phase * 1.7)
+    const strength = MathUtils.smoothstep(elapsed, 0, 1.5) * response
+    mesh.position.set(
+      x + strength * 3.5 * gust,
+      y + strength * 1.15 * Math.sin(elapsed * 0.92 - phase),
+      z,
+    )
+    mesh.rotation.z = strength * 0.016 * gust
+  }
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
     if (now - previous < 1000 / 32) return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
     elapsed += dt
-    const phase = (centerX / width) * 4 + (centerY / height) * 2.5
-    const gust =
-      Math.sin(elapsed * 0.76 - phase) +
-      0.36 * Math.sin(elapsed * 1.13 - phase * 1.7)
-    const strength = MathUtils.smoothstep(elapsed, 0, 1.5)
     air.uniforms.seconds.value = elapsed
-    beacon.position.set(
-      centerX + strength * 3.5 * gust,
-      centerY + strength * 1.15 * Math.sin(elapsed * 0.92 - phase),
-      0,
-    )
-    beacon.rotation.z = strength * 0.016 * gust
+    sway(beacon, centerX, centerY, 0, 1)
+    // The heavier sign responds to the same wind with a shorter excursion.
+    sway(gateway, signCenter.x, signCenter.y, -lampWidth, 0.55)
     const ease = 1 - Math.exp(-dt / 0.065)
     beacon.rotation.y += (targetX - beacon.rotation.y) * ease
     beacon.rotation.x += (targetY - beacon.rotation.x) * ease
     flight?.update()
     renderer.render(scene, camera)
+    if (!canvas.hasAttribute('data-gateway-ready'))
+      canvas.dataset.gatewayReady = ''
   }
   return {
     aim(x, y) {
@@ -177,10 +211,14 @@ export async function createBeaconView(
       }
       cancelAnimationFrame(frame)
       observer.disconnect()
+      window.removeEventListener('resize', resize)
       background.geometry.dispose()
       air.dispose()
       lamp.dispose()
       material.dispose()
+      gateway.geometry.dispose()
+      gateway.material.dispose()
+      signTexture.dispose()
       windMask.dispose()
       photograph.dispose()
       texture.dispose()
