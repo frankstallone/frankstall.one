@@ -1,28 +1,28 @@
 import {
+  CatmullRomCurve3,
   Curve,
   MathUtils,
   Matrix4,
   Quaternion,
-  SplineCurve,
-  Vector2,
   Vector3,
 } from 'three'
 import {
   bodyCenterHeight,
   createApproachPose,
   flightFov,
-  straightenSeconds,
   type CarPose,
 } from './skyway-delorean-pose'
 import { hoverAxles } from './skyway-delorean-dimensions'
 
 type Point = [number, number]
 
-export const flightSeconds = 7
-export const ignitionSeconds = 2.84
-export const crossingSeconds = 2.9
-export const exitSeconds = 3.11
-export const flashSeconds = 3.13
+export const chargeStartSeconds = 0.2
+export const straightenSeconds = 0.51
+export const ignitionSeconds = straightenSeconds
+export const crossingSeconds = 0.54
+export const exitSeconds = 0.64
+export const flashSeconds = exitSeconds + 0.02
+export const flightSeconds = flashSeconds + 3.9
 
 export type FlightSample = CarPose & {
   center: Point
@@ -40,6 +40,8 @@ type Storyboard = {
   photoWidth: number
   lamps: Point[]
   photoAspect: number
+  // Distance in meters along the camera's view axis at the first beacon.
+  entryDepth: number
   crossRear: Point
   exitRear: Point
   crossSpan: number
@@ -63,6 +65,7 @@ const wide: Storyboard = {
     [0.515, 0.492],
   ],
   photoAspect: 2048 / 1159,
+  entryDepth: 32,
   crossRear: [0.5408, 0.458],
   exitRear: [0.994096, -0.39193],
   crossSpan: 0.107,
@@ -84,6 +87,7 @@ const phone: Storyboard = {
     [0.736, 0.603],
   ],
   photoAspect: 1008 / 1351,
+  entryDepth: 68.3,
   crossRear: [0.79869, 0.465],
   exitRear: [1.002052, -0.23625],
   crossSpan: 0.183,
@@ -194,14 +198,17 @@ function buildRoute(board: Storyboard) {
   const pass = buildPass(board)
   const lock = pass(straightenSeconds)
   const next = pass(straightenSeconds + 0.001)
-  const tangent = new Vector2(
+  const tangent = new Vector3(
     (next.center[0] - lock.center[0]) * board.aspect,
     next.center[1] - lock.center[1],
+    0,
   )
-  const lamps = board.lamps.map(([x, y]) => new Vector2(x * board.aspect, y))
-  const end = new Vector2(lock.center[0] * board.aspect, lock.center[1])
+  const lamps = board.lamps.map(([x, y]) => new Vector3(x * board.aspect, y, 0))
+  const end = new Vector3(lock.center[0] * board.aspect, lock.center[1], 0)
   const leadIn = end.distanceTo(lamps[lamps.length - 1]) * 0.4
-  const screenPath = new SplineCurve([
+  // The nearest lamps have uneven spacing. A centripetal spline keeps the
+  // short connector to the straight pass from doubling back at the last lamp.
+  const screenPath = new CatmullRomCurve3([
     ...lamps,
     end.clone().addScaledVector(tangent, -leadIn / tangent.length()),
     end,
@@ -218,13 +225,11 @@ function buildRoute(board: Storyboard) {
   const endDepth = -(lock.position.z + bodyOffset.z)
   const depthSpeed = (next.position.z - lock.position.z) / 0.001
   const endSpeed = next.position.distanceTo(lock.position) / 0.001
-  const startDepth = endDepth + depthSpeed * straightenSeconds * 0.7
-
-  // A smoothly varying inverse depth lifts the beacon curve off the photo.
-  // Match its tangent in three dimensions where it joins the overhead line.
-  const depthRange = 1 / endDepth - 1 / startDepth
+  // Lift the beacon curve into depth. At its end the depth slope matches
+  // the straight pass, so the car keeps its heading and speed at ignition.
   const screenSpeed = tangent.length() / (0.001 * screenLength)
-  const depthSlope = depthSpeed / (endDepth ** 2 * screenSpeed * depthRange)
+  const depthSlope = depthSpeed / screenSpeed
+  const depthBend = board.entryDepth - endDepth - depthSlope
   const bankedPose = createApproachPose()
   function poseAt(q: number) {
     const point = screenPath.getPointAt(q)
@@ -233,8 +238,9 @@ function buildRoute(board: Storyboard) {
       .sub(screenPath.getPointAt(Math.max(0, q - 0.17)))
       .normalize()
     const turn = MathUtils.clamp(0.5 + course.x / 1.56, 0, 1)
-    const depthFraction = q / (1 + (depthSlope - 1) * (1 - q))
-    const depth = 1 / (1 / startDepth + depthRange * depthFraction)
+    const remaining = 1 - q
+    const depth =
+      endDepth + depthSlope * remaining + depthBend * remaining ** 1.25
     const photoX = (point.x / board.aspect - board.photoLeft) / board.photoWidth
     const center = new Vector3(
       (2 * photoX - 1) * halfWidth,
@@ -281,7 +287,7 @@ export function sampleFlight(portrait: boolean, seconds: number): FlightSample {
   const route = portrait ? phoneRoute : wideRoute
   const halfHeight = Math.tan(MathUtils.degToRad(flightFov / 2))
   const halfWidth = halfHeight * board.photoAspect
-  const charge = MathUtils.smoothstep(t, 2.42, crossingSeconds)
+  const charge = MathUtils.smoothstep(t, chargeStartSeconds, crossingSeconds)
   const photo = ([x, y]: Point): Point => [
     (x - board.photoLeft) / board.photoWidth,
     y,

@@ -3,7 +3,6 @@ import type { FlightSample } from './skyway-lanes'
 
 export const bodyCenterHeight = 0.43
 export const flightFov = 38
-export const straightenSeconds = 2.84
 
 export type CarPose = { position: Vector3; rotation: Quaternion }
 

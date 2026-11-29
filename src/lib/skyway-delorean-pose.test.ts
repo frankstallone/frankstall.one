@@ -1,8 +1,13 @@
 import { Group, Quaternion, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { hoverAxles } from './skyway-delorean-dimensions'
-import { createDeloreanPose, straightenSeconds } from './skyway-delorean-pose'
-import { crossingSeconds, exitSeconds, sampleFlight } from './skyway-lanes'
+import { createDeloreanPose } from './skyway-delorean-pose'
+import {
+  crossingSeconds,
+  exitSeconds,
+  sampleFlight,
+  straightenSeconds,
+} from './skyway-lanes'
 
 it.each([false, true])(
   'banks a rigid car over the lights and keeps its tires and fallback registered (portrait=%s)',
@@ -12,8 +17,10 @@ it.each([false, true])(
     const previous = new Quaternion()
     let lastDistance = Infinity
     let sawBank = false
-    for (let i = 0; i <= Math.round(exitSeconds * 100); i++) {
-      const seconds = i / 100
+    // Compare adjacent poses across the whole route, independent of playback speed.
+    const steps = 320
+    for (let i = 0; i <= steps; i++) {
+      const seconds = (i / steps) * exitSeconds
       const frame = sampleFlight(portrait, seconds)
       pose.update(car, frame)
       expect(car.position.length()).toBeLessThan(lastDistance)
@@ -59,12 +66,11 @@ it.each([false, true])(
     const heading = new Vector3(0, 0, 1).applyQuaternion(start.rotation)
     let previous = start
     let distance = 0
-    for (
-      let i = 1;
-      i <= Math.round((exitSeconds - straightenSeconds) * 100);
-      i++
-    ) {
-      const frame = sampleFlight(portrait, straightenSeconds + i / 100)
+    const steps = 24
+    for (let i = 1; i <= steps; i++) {
+      const t =
+        straightenSeconds + ((exitSeconds - straightenSeconds) * i) / steps
+      const frame = sampleFlight(portrait, t)
       expect(frame.rotation.angleTo(start.rotation)).toBeLessThan(1e-6)
       const delta = frame.position.clone().sub(previous.position)
       expect(delta.length()).toBeGreaterThan(distance)

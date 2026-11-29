@@ -1,6 +1,7 @@
 import { MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from 'three'
 import type { Texture } from 'three'
 import {
+  chargeStartSeconds,
   crossingSeconds,
   exitSeconds,
   flashSeconds,
@@ -125,7 +126,7 @@ export function createSkywayJump(
       const age = seconds - flashSeconds
       clock.value = age
       mesh.visible = seconds > ignitionSeconds && seconds < flightSeconds
-      corona.visible = seconds > 2.42 && seconds < exitSeconds
+      corona.visible = seconds > chargeStartSeconds && seconds < exitSeconds
       if (mesh.visible || corona.visible) {
         const pose =
           seconds >= exitSeconds ? final : sampleFlight(portrait, seconds)

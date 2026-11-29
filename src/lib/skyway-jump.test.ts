@@ -1,5 +1,5 @@
 import { Texture } from 'three'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { createSkywayJump } from './skyway-jump'
 import {
   crossingSeconds,
@@ -10,70 +10,95 @@ import {
   sampleFlight,
 } from './skyway-lanes'
 
-it.each([
+describe.each([
   {
     portrait: false,
     aspect: 2048 / 1159,
+    viewportHeight: 900,
+    oldExitSpeed: 35.19,
+    oldApproachPixels: 503,
     elbow: [0.462, 0.663],
     lamp: [0.565, 0.492],
   },
   {
     portrait: true,
     aspect: 1008 / 1351,
+    viewportHeight: 844,
+    oldExitSpeed: 66.95,
+    oldApproachPixels: 341,
     elbow: [0.425, 0.899],
     lamp: [0.758, 0.727],
   },
 ])(
-  'follows the lamp bend and accelerates through the crossing (portrait=$portrait)',
-  ({ portrait, aspect, elbow, lamp }) => {
+  'DeLorean approach (portrait=$portrait)',
+  ({
+    portrait,
+    aspect,
+    viewportHeight,
+    oldExitSpeed,
+    oldApproachPixels,
+    elbow,
+    lamp,
+  }) => {
     const frames = Array.from(
-      { length: Math.ceil(exitSeconds * 100) },
-      (_, i) => sampleFlight(portrait, i / 100),
+      { length: Math.floor(exitSeconds * 1000) + 1 },
+      (_, i) => sampleFlight(portrait, i / 1000),
     )
     const distance = (a: number[], b: number[]) =>
       Math.hypot((b[0] - a[0]) * aspect, b[1] - a[1])
-    const elbowIndex = frames.findIndex(
-      ({ center }) => distance(center, elbow) < 0.025,
-    )
-    const lampIndex = frames.findIndex(
-      ({ center }) => distance(center, lamp) < 0.025,
-    )
-    expect(elbowIndex).toBeGreaterThan(0)
-    expect(frames[0].center[0]).toBeGreaterThan(elbow[0])
-    expect(lampIndex).toBeGreaterThan(elbowIndex)
+    it('banks through the bend in the beacon lane', () => {
+      const elbowIndex = frames.findIndex(
+        ({ center }) => distance(center, elbow) < 0.025,
+      )
+      const lampIndex = frames.findIndex(
+        ({ center }) => distance(center, lamp) < 0.025,
+      )
+      expect(elbowIndex).toBeGreaterThan(0)
+      expect(frames[0].center[0]).toBeGreaterThan(elbow[0])
+      expect(lampIndex).toBeGreaterThan(elbowIndex)
 
-    const bank = frames.find(({ turn }) => turn > 0.48 && turn < 0.55)!
-    expect(distance(bank.center, elbow)).toBeLessThan(0.04)
-    expect(frames[0].turn).toBeLessThan(0.1)
-    expect(frames[lampIndex].turn).toBeGreaterThan(0.85)
+      const bank = frames.find(({ turn }) => turn > 0.48 && turn < 0.55)!
+      expect(distance(bank.center, elbow)).toBeLessThan(0.04)
+      expect(frames[0].turn).toBeLessThan(0.1)
+      expect(frames[lampIndex].turn).toBeGreaterThan(0.85)
+    })
 
-    // Measure along the bend. An endpoint chord cuts across the portrait
-    // hairpin and undercounts the distance the car actually traveled.
-    let firstTravel = 0
-    let previousTravel = 0
-    let previousMeters = 0
-    let meters = 0
-    let previousGrowth = 1
-    let travel = 0
-    for (let i = 1; i < frames.length; i++) {
-      travel += distance(frames[i].center, frames[i - 1].center)
-      meters += frames[i].position.distanceTo(frames[i - 1].position)
-      if (i % 10 !== 0) continue
-      if (i === 10) firstTravel = travel
-      // At the crossing the car must cover markedly more screen distance
-      // over the same exposure, and it must gain actual speed along the curve.
-      if (i === Math.round(crossingSeconds * 100))
-        expect(travel).toBeGreaterThan(firstTravel * 30)
-      expect(meters).toBeGreaterThan(previousMeters)
-      expect(travel).toBeGreaterThan(previousTravel)
-      const growth = frames[i].width / frames[i - 10].width
-      expect(growth).toBeGreaterThan(previousGrowth)
-      previousMeters = meters
-      meters = 0
-      previousTravel = travel
-      previousGrowth = growth
-      travel = 0
-    }
+    it('enters at the previous departure speed and keeps accelerating', () => {
+      // The first millisecond must already match the previous flyby's exit
+      // speed in meters per second, before acceleration can mask a slow start.
+      const entrySpeed =
+        frames[1].position.distanceTo(frames[0].position) * 1000
+      expect(entrySpeed).toBeGreaterThanOrEqual(oldExitSpeed)
+      let entryPixels = 0
+      let previousTravel = 0
+      let previousMeters = 0
+      let meters = 0
+      let previousGrowth = 1
+      let travel = 0
+      // Integrate along the bend. An endpoint chord would cut across the hairpin.
+      for (let i = 1; i < frames.length; i++) {
+        travel += distance(frames[i].center, frames[i - 1].center)
+        meters += frames[i].position.distanceTo(frames[i - 1].position)
+        if (i % 50 !== 0) continue
+        if (i <= 400) entryPixels += travel * viewportHeight
+        if (i === 200)
+          expect(entryPixels).toBeGreaterThan(oldApproachPixels * 0.3)
+        expect(meters).toBeGreaterThan(previousMeters)
+        expect(travel).toBeGreaterThan(previousTravel)
+        const growth = frames[i].width / frames[i - 50].width
+        expect(growth).toBeGreaterThan(previousGrowth)
+        previousMeters = meters
+        meters = 0
+        previousTravel = travel
+        previousGrowth = growth
+        travel = 0
+      }
+      // Match the screen travel of the old approach’s final 400 milliseconds.
+      expect(entryPixels).toBeGreaterThanOrEqual(oldApproachPixels * 0.95)
+      const exitSpeed =
+        frames.at(-1)!.position.distanceTo(frames.at(-2)!.position) * 1000
+      expect(exitSpeed).toBeGreaterThan(entrySpeed * 1.8)
+    })
   },
 )
 
