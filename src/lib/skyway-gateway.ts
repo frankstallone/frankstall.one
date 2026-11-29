@@ -1,170 +1,211 @@
 import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Group,
-  LatheGeometry,
+  MathUtils,
   Mesh,
+  PlaneGeometry,
   ShaderMaterial,
-  Vector2,
+  SRGBColorSpace,
+  Texture,
 } from 'three'
 
-// Coordinates match the 540 × 527 drawing in gateway-sign.astro. The HTML
-// lettering sits behind the transparent glass; the two lenses have real depth.
+// Dimensions and landmarks in the approved sign crop, measured at half size.
+// The color map retains its original resolution independently of the relief.
 export const gatewaySize = { width: 540, height: 527 }
+type Point = [number, number]
+type Panel = { outline: Point[]; depth: number }
 
-const grain = `
-  float hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * .1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+const panels: Panel[] = [
+  // Lightbox, welcome arch, 4-H, Neighborhood Watch, VFW and tree shield.
+  {
+    outline: [
+      [95, 145],
+      [372, 65],
+      [402, 290],
+      [100, 344],
+    ],
+    depth: 12,
+  },
+  {
+    outline: [
+      [171, 74],
+      [221, 43],
+      [265, 28],
+      [318, 18],
+      [370, 20],
+      [369, 60],
+      [297, 65],
+      [239, 82],
+      [184, 109],
+    ],
+    depth: 9,
+  },
+  {
+    outline: [
+      [364, 22],
+      [430, 6],
+      [447, 86],
+      [376, 103],
+    ],
+    depth: 21,
+  },
+  {
+    outline: [
+      [34, 284],
+      [91, 269],
+      [99, 356],
+      [39, 370],
+    ],
+    depth: 15,
+  },
+  {
+    outline: [
+      [172, 328],
+      [231, 318],
+      [239, 408],
+      [175, 418],
+    ],
+    depth: 20,
+  },
+  {
+    outline: [
+      [406, 192],
+      [449, 182],
+      [470, 207],
+      [457, 289],
+      [437, 310],
+      [413, 297],
+      [394, 217],
+    ],
+    depth: 21,
+  },
+]
+
+function panelRelief(x: number, y: number, { outline, depth }: Panel) {
+  let inside = false
+  let closestSquared = Infinity
+  for (let i = 0; i < outline.length; i++) {
+    const [ax, ay] = outline[i]
+    const [bx, by] = outline[(i + 1) % outline.length]
+    const dx = bx - ax
+    const dy = by - ay
+    if (ay > y !== by > y && x < ax + (dx * (y - ay)) / dy) inside = !inside
+    const t = MathUtils.clamp(
+      ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy),
+      0,
+      1,
+    )
+    closestSquared = Math.min(
+      closestSquared,
+      (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2,
+    )
   }
-`
+  const inset = Math.sqrt(closestSquared) * (inside ? 1 : -1)
+  return depth * MathUtils.smoothstep(inset, -4, 5)
+}
 
-function makePodMaterial() {
-  return new ShaderMaterial({
-    uniforms: { signal: { value: 0 } },
+const medallions = [
+  [46, 200, 36, 42],
+  [425, 135, 46, 44],
+  [118, 372, 41, 41],
+  [332, 339, 36, 34],
+]
+
+function dome(
+  x: number,
+  y: number,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+) {
+  return Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2))
+}
+
+// Each lamp has a mounting neck, a broad lens and a tapered base. Its profile
+// is revolved in depth while its tilt and lens markings stay in registration.
+function lamp(x: number, y: number, cx: number, cy: number, scale: number) {
+  const dx = (x - cx) / scale,
+    dy = (y - cy) / scale
+  const u = dx * 0.993 - dy * 0.118,
+    v = dx * 0.118 + dy * 0.993
+  if (v < -57 || v > 55) return 0
+  const crown = MathUtils.smoothstep(v, -57, -21)
+  const foot = MathUtils.smoothstep(v, 3, 55)
+  const radius = 18 + 51 * crown - 47 * foot
+  const section = Math.sqrt(Math.max(0, radius * radius - u * u))
+  return (
+    section *
+    0.77 *
+    MathUtils.smoothstep(v, -57, -49) *
+    (1 - MathUtils.smoothstep(v, 48, 55))
+  )
+}
+
+export function createGatewayRelief(image: HTMLImageElement) {
+  const texture = new Texture(image)
+  texture.colorSpace = SRGBColorSpace
+  texture.needsUpdate = true
+  const { width, height } = gatewaySize
+  const geometry = new PlaneGeometry(width, height, 160, 156)
+  const positions = geometry.attributes.position
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i) + width / 2
+    const y = height / 2 - positions.getY(i)
+    let depth = 0
+    for (const panel of panels)
+      depth = Math.max(depth, panelRelief(x, y, panel))
+    for (const [cx, cy, rx, ry] of medallions) {
+      const curve = dome(x, y, cx, cy, rx, ry)
+      depth = Math.max(
+        depth,
+        19 * MathUtils.smoothstep(curve, 0, 0.42) + 4 * curve,
+      )
+    }
+    positions.setZ(
+      i,
+      Math.max(depth, lamp(x, y, 209, 452, 1), lamp(x, y, 399, 411, 1.09)) - 10,
+    )
+  }
+  geometry.computeVertexNormals()
+  const material = new ShaderMaterial({
+    uniforms: { artwork: { value: texture }, signal: { value: 0 } },
+    transparent: true,
     vertexShader: `
-      varying vec3 local;
-      varying vec3 surfaceNormal;
+      varying vec2 artUV;
+      varying float glint;
       void main() {
-        local = position;
-        surfaceNormal = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        artUV = uv;
+        vec3 sun = normalize(vec3(.78,.34,.52));
+        // Preserve the photographed illumination at rest; reflect only the
+        // difference as the relief turns relative to the fixed sunset.
+        glint = dot(normalize(normalMatrix * normal) - normal, sun);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }
     `,
     fragmentShader: `
-      varying vec3 local;
-      varying vec3 surfaceNormal;
+      uniform sampler2D artwork;
       uniform float signal;
-      ${grain}
+      varying vec2 artUV;
+      varying float glint;
       void main() {
-        vec3 n = normalize(surfaceNormal);
-        float theta = atan(local.x, local.z);
-        float y = local.y;
-        float sun = max(dot(n, normalize(vec3(.87,.33,.36))), 0.);
-        float edge = pow(1. - max(0., n.z), 2.);
-        vec2 grainUV = vec2(theta * 170., y * 1.6);
-        float grit = mix(hash(floor(grainUV)), .5, smoothstep(.55,1.5,max(fwidth(grainUV.x),fwidth(grainUV.y))));
-        vec3 iron = mix(vec3(.12,.115,.135), vec3(.40,.28,.22), sun);
-        iron += vec3(.32,.22,.13) * edge * sun + .065 * (grit-.5);
-        iron += vec3(.64,.39,.18) * pow(sun, 18.);
-        // The crown catches a cool strip of sky above the warm horizon.
-        float sky = smoothstep(.15,.8,n.y);
-        iron = mix(iron,vec3(.31,.32,.36),sky*.62);
-        iron *= .72 + .28*smoothstep(18.,36.,y);
-        iron -= vec3(.05)*exp(-abs(y-29.)*1.7);
-        // Slant the upper cage bars in the opposite direction to the lower ones.
-        float angle = theta * 6. + abs(y+9.) * .034;
-        float bar = abs(sin(angle));
-        float cage = 1. - smoothstep(.19-fwidth(bar)*.5, .19+fwidth(bar)*.5, bar);
-        float band = 1. - smoothstep(1.75, 2.8, abs(y+9.));
-        float lens = smoothstep(-37.,-35.,y) * (1.-smoothstep(12.,14.,y));
-        float filament = exp(-2.6*pow(sin(theta+.19),2.) - .0007*pow(y+9.,2.));
-        float facing = clamp(n.z,0.,1.);
-        float ribs = .5+.5*cos(theta*82.);
-        vec3 amber = mix(vec3(.47,.19,.055),vec3(.94,.54,.12),facing);
-        amber = mix(amber,vec3(1.,.83,.36),filament*.92);
-        amber *= .90 + .055*ribs + .045*grit;
-        amber += vec3(.27,.22,.13)*signal;
-        vec3 color = mix(iron, amber, lens*(1.-max(cage,band)));
-        float lip = exp(-abs(y-15.)*.9) + .55*exp(-abs(y-34.)*.8)
-                  + .45*exp(-abs(y+38.)*.8);
-        color += lip*vec3(.30,.19,.12)*(.18+.82*sun);
-        gl_FragColor = vec4(color,1.);
+        vec4 texel = texture2D(artwork, artUV);
+        if (texel.a < .015) discard;
+        vec2 p = vec2(artUV.x * 540., (1.-artUV.y) * 527.);
+        float lens = min(length((p-vec2(209.,452.))/vec2(67.,37.)),
+                         length((p-vec2(399.,411.))/vec2(74.,42.)));
+        float amber = (1.-smoothstep(.8,1.,lens)) * smoothstep(.18,.60,texel.r-texel.b);
+        texel.rgb *= 1. + .14*glint + .32*amber*signal;
+        gl_FragColor = texel;
+        #include <colorspace_fragment>
       }
     `,
   })
-}
-
-export function createGatewayHardware() {
-  const group = new Group()
-  const podMaterial = makePodMaterial()
-  // Turn a machined profile around its vertical axis, from the dark bottom
-  // ferrule through the two sections of amber lens to the steel mounting cap.
-  const profile = [
-    [0, -51],
-    [21, -51],
-    [28, -47],
-    [29, -43],
-    [33, -42],
-    [33, -38],
-    [60, -14],
-    [64, -12],
-    [66, -9],
-    [65, -6],
-    [69, 12],
-    [70, 15],
-    [69, 18],
-    [67, 19],
-    [61, 33],
-    [57, 36],
-    [48, 39],
-    [34, 40],
-    [32, 44],
-    [25, 48],
-    [0, 48],
-  ].map(([radius, y]) => new Vector2(radius, y))
-  const housing = new LatheGeometry(profile, 72)
-  for (const [x, y, scale] of [
-    [208, 452, 1],
-    [400, 415, 1.08],
-  ]) {
-    const pod = new Mesh(housing, podMaterial)
-    pod.position.set(x - gatewaySize.width / 2, gatewaySize.height / 2 - y, 5)
-    pod.rotation.set(-0.24, 0.09, 0.105)
-    pod.scale.setScalar(scale)
-    group.add(pod)
-  }
-
-  // A translucent layer over the live type shows enamel grain, oxidized edges
-  // and a grazing reflection as the sign turns into the sunset.
-  const glass = new BufferGeometry()
-  const vertices = [
-    [0, 0],
-    [278, 0],
-    [0, 185],
-    [278, 185],
-  ].flatMap(([x, y]) => [
-    106 + x + 0.047 * y - gatewaySize.width / 2,
-    gatewaySize.height / 2 - (141 - 0.22 * x + y),
-    0,
-  ])
-  glass.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  glass.setAttribute(
-    'uv',
-    new Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2),
-  )
-  glass.setIndex([0, 2, 1, 1, 2, 3])
-  const enamel = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec2 sheet; varying float incidence;
-      void main() {
-        sheet=uv;
-        incidence=dot(normalize(normalMatrix*vec3(0.,0.,1.)),normalize(vec3(.78,.3,.55)));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: `varying vec2 sheet; varying float incidence;
-      ${grain}
-      void main() {
-        vec2 edge=min(sheet,1.-sheet);
-        float rim=1.-smoothstep(.0,.065,min(edge.x,edge.y));
-        float grain=hash(floor(sheet*vec2(430.,270.)));
-        float scuff=step(.984,hash(floor(sheet*vec2(78.,230.))))*.18;
-        float reflection=.09*exp(-abs(sheet.x+.19*sheet.y-incidence)*7.);
-        float dirt=.04+rim*.19+grain*.05+scuff;
-        gl_FragColor=vec4(mix(vec3(.27,.21,.16),vec3(.98,.82,.65),reflection/(dirt+reflection)),dirt+reflection);
-      }`,
-  })
-  group.add(new Mesh(glass, enamel))
   return {
-    group,
-    signal: podMaterial.uniforms.signal,
+    mesh: new Mesh(geometry, material),
+    signal: material.uniforms.signal,
     dispose() {
-      housing.dispose()
-      podMaterial.dispose()
-      glass.dispose()
-      enamel.dispose()
+      geometry.dispose()
+      texture.dispose()
+      material.dispose()
     },
   }
 }

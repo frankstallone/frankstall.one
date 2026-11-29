@@ -53,7 +53,12 @@
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  container-type: inline-size;
+}
+
+.skyway-gateway img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .skyway-gateway:focus-visible {
@@ -65,18 +70,20 @@
   cursor: default;
 }
 
-.skyway-gateway:has(+ canvas[data-gateway-ready]) .gateway-lamp-fallback {
+.skyway-plane > canvas[data-gateway-ready] + .skyway-gateway img {
   visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skyway-gateway .gateway-body {
+  .skyway-gateway img {
     transform: perspective(40rem) rotateY(var(--gateway-yaw, 0deg))
       rotateX(var(--gateway-pitch, 0deg));
   }
 }
 
-.skyway-gateway[data-signal]:not(:has(+ canvas[data-gateway-ready]))::after {
+.skyway-plane
+  > :not(canvas[data-gateway-ready])
+  + .skyway-gateway[data-signal]::after {
   content: '';
   position: absolute;
   inset: 0;
