@@ -201,7 +201,7 @@
 
   color: var(--color-gray-1400);
   isolation: isolate;
-  filter: drop-shadow(0 0.7rem 1.3rem rgb(0 0 0 / 32%));
+  filter: drop-shadow(0 1px 2px rgb(26 21 25 / 35%));
   font-family: var(--font-base);
   font-size: var(--text-step-00);
   scroll-margin-block-start: var(--spacing-s);
@@ -249,15 +249,14 @@
   user-select: none;
 }
 
-/* A printed sheet stays readable before WebGL loads, with reduced motion,
-   and when the browser loses its graphics context. */
+/* Keep the same newsprint tone while WebGL loads or is unavailable. */
 .news-sheet three-d-paper::before {
   content: '';
   position: absolute;
   inset: 0.45rem 1%;
   background:
-    linear-gradient(105deg, #fff5dc55, transparent 13% 82%, #78613b21 98%),
-    linear-gradient(8deg, #e1d6bd, #f0e8d6 48%, #e9dfcb);
+    linear-gradient(92deg, #bac6d030, transparent 23% 78%, #e9a57255),
+    linear-gradient(8deg, #c6b9b3, #d2c7bf 48%, #c9bcb4);
   clip-path: polygon(
     0 1%,
     24% 0.1%,
@@ -292,6 +291,7 @@
 }
 
 .news-sheet .home-section-head {
+  mix-blend-mode: multiply;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
@@ -493,7 +493,7 @@
 
 .contact-panel .contact-field :is(input, textarea) {
   min-block-size: 44px;
-  background: rgb(255 255 255 / 28%);
+  background: transparent;
   border: 1px solid var(--color-gray-1200);
   border-radius: 0;
   font-size: 1rem;
