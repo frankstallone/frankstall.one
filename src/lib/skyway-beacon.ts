@@ -89,14 +89,7 @@ export async function createBeaconView(
   const signCenter = new Vector2()
   const jump = createSkywayJump(portrait, width / height, photograph, fuelMap)
   scene.add(background, gateway, jump.corona, jump.mesh)
-  // Keep the CSS headlamps if the body materials fail to load.
-  const flight = await createSkywayFlight(
-    portrait,
-    width,
-    height,
-    photograph,
-  ).catch(() => undefined)
-  if (flight) scene.add(flight.car)
+  let flight: ReturnType<typeof createSkywayFlight>
   function releaseScene() {
     flight?.dispose()
     jump.dispose()
@@ -108,15 +101,17 @@ export async function createBeaconView(
     photograph.dispose()
     renderer.dispose()
   }
-  // Compile both effect passes before the car enters the frame.
+  // Compile the sky effects and the car's physical materials before takeoff.
   try {
+    flight = createSkywayFlight(renderer, plateImage, portrait, width / height)
     renderer.initTexture(fuelMap)
-    if (flight) renderer.initTexture(flight.car.material.uniforms.body.value)
     await renderer.compileAsync(scene, camera)
+    await renderer.compileAsync(flight.scene, flight.camera)
   } catch (error) {
     releaseScene()
     throw error
   }
+  renderer.autoClear = false
   canvas.setAttribute('aria-hidden', 'true')
   function resize() {
     renderer.setPixelRatio(
@@ -181,13 +176,23 @@ export async function createBeaconView(
     )
     model.signal.value +=
       ((button.hasAttribute('data-signal') ? 1 : 0) - model.signal.value) * ease
-    flight?.update(seconds)
-    const exposure = jump.update(seconds)
+    flight.update(seconds)
+    const exposure = jump.update(
+      seconds,
+      flight.car.visible ? flight.nose : undefined,
+    )
     if (exposure !== lastExposure) {
       flash.style.opacity = String(exposure)
       lastExposure = exposure
     }
+    renderer.clear()
     renderer.render(scene, camera)
+    if (flight.car.visible) {
+      // The model has meter units and a perspective lens. Start a fresh depth
+      // buffer over the photograph so its nearer panels occlude the running gear.
+      renderer.clearDepth()
+      renderer.render(flight.scene, flight.camera)
+    }
     if (!canvas.hasAttribute('data-gateway-ready'))
       canvas.dataset.gatewayReady = ''
   }
@@ -199,7 +204,7 @@ export async function createBeaconView(
     setActive(active) {
       if (active && !canvas.isConnected) {
         photo.parentElement!.after(canvas)
-        if (flight) host.dataset.flightReady = ''
+        host.dataset.flightReady = ''
         resize()
       }
       if (active && !frame) {

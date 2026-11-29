@@ -51,7 +51,9 @@ export function createSkywayJump(
     // The discharge catches the short length of fuel directly aft of each
     // tire. Extend each wheel's projected ray to the first ignition mark.
     const anchor = point(wheel)
-    const back = (portrait ? 0.075 : 0.09) / (crossing.rear[1] - final.rear[1])
+    // The rear deck projects past the wheels. Leave both burning lengths
+    // visible beyond it when the car first crosses the lens.
+    const back = (portrait ? 0.132 : 0.117) / (crossing.rear[1] - final.rear[1])
     return anchor.addScaledVector(anchor.clone().sub(ends[i]), back)
   })
   const widths = new Vector2(
@@ -118,7 +120,7 @@ export function createSkywayJump(
   return {
     mesh,
     corona,
-    update(seconds: number) {
+    update(seconds: number, projectedNose?: Vector2) {
       const age = seconds - flashSeconds
       clock.value = age
       mesh.visible = seconds > ignitionSeconds && age < 2.6
@@ -127,11 +129,11 @@ export function createSkywayJump(
         const pose = sampleFlight(portrait, Math.min(seconds, exitSeconds))
         if (corona.visible) {
           const nose = cloud.nose.value.set(
-            pose.front[0] * aspect,
-            pose.front[1],
+            (projectedNose?.x ?? pose.front[0]) * aspect,
+            projectedNose?.y ?? pose.front[1],
           )
           rear.set(pose.rear[0] * aspect, pose.rear[1])
-          const radius = Math.max(0.042, nose.distanceTo(rear) * 0.88)
+          const radius = Math.max(0.042, nose.distanceTo(rear) * 0.67)
           cloud.radius.value = radius
           cloud.charge.value = pose.charge
           cloud.boundsMin.value.set(
