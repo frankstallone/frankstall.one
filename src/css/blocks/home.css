@@ -53,12 +53,7 @@
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-.skyway-gateway img {
-  display: block;
-  width: 100%;
-  height: auto;
+  container-type: inline-size;
 }
 
 .skyway-gateway:focus-visible {
@@ -70,18 +65,18 @@
   cursor: default;
 }
 
-.skyway-plane > canvas[data-gateway-ready] + .skyway-gateway img {
+.skyway-gateway:has(+ canvas[data-gateway-ready]) .gateway-lamp-fallback {
   visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skyway-gateway img {
+  .skyway-gateway .gateway-body {
     transform: perspective(40rem) rotateY(var(--gateway-yaw, 0deg))
       rotateX(var(--gateway-pitch, 0deg));
   }
 }
 
-.skyway-gateway[data-signal]::after {
+.skyway-gateway[data-signal]:not(:has(+ canvas[data-gateway-ready]))::after {
   content: '';
   position: absolute;
   inset: 0;

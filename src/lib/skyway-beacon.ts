@@ -1,7 +1,7 @@
 import {
   MathUtils,
   Mesh,
-  MeshBasicMaterial,
+  Matrix4,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
@@ -12,6 +12,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createSkywayFlight } from './skyway-flight'
+import { createGatewayHardware, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
 
 export type BeaconView = {
@@ -32,9 +33,10 @@ export async function createBeaconView(
   portrait: boolean,
 ): Promise<BeaconView> {
   const photo = host.querySelector('picture img') as HTMLImageElement
-  const sign = host.querySelector<HTMLImageElement>('.skyway-gateway img')!
+  const button = host.querySelector<HTMLButtonElement>('.skyway-gateway')!
+  const sign = button.querySelector<HTMLElement>('.gateway-body')!
   const size = portrait ? 'portrait' : 'wide'
-  await Promise.all([photo.decode(), sign.decode()])
+  await photo.decode()
   const [maskImage, plateImage] = await Promise.all([
     loadImage(`/media/skyway/breeze-${size}.png`),
     loadImage(photo.currentSrc),
@@ -67,17 +69,9 @@ export async function createBeaconView(
   })
   const background = new Mesh(new PlaneGeometry(width, height), air)
   background.position.set(width / 2, height / 2, -width)
-  const signTexture = new Texture(sign)
-  signTexture.colorSpace = SRGBColorSpace
-  signTexture.needsUpdate = true
-  const gateway = new Mesh(
-    new PlaneGeometry(1, 1),
-    new MeshBasicMaterial({
-      map: signTexture,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
+  const hardware = createGatewayHardware()
+  const gateway = hardware.group
+  const orientation = new Matrix4()
   const signCenter = new Vector2()
   scene.add(background, gateway)
   let disposed = false
@@ -93,7 +87,7 @@ export async function createBeaconView(
       // The photographed flyover remains available if the mesh cannot load.
     })
   canvas.setAttribute('aria-hidden', 'true')
-  photo.parentElement!.after(canvas)
+  button.after(canvas)
   function resize() {
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, 2, 2048 / host.clientWidth),
@@ -101,11 +95,12 @@ export async function createBeaconView(
     renderer.setSize(host.clientWidth, host.clientHeight, false)
     // Read the responsive art direction from the visible fallback's layout.
     const plane = host.getBoundingClientRect()
-    const box = sign.parentElement!.getBoundingClientRect()
+    const box = button.getBoundingClientRect()
+    const scale = ((box.width / plane.width) * width) / gatewaySize.width
     gateway.scale.set(
-      (box.width / plane.width) * width,
-      (box.height / plane.height) * height,
-      1,
+      scale,
+      ((box.height / plane.height) * height) / gatewaySize.height,
+      scale,
     )
     signCenter.set(
       ((box.left + box.width / 2 - plane.left) / plane.width) * width,
@@ -140,15 +135,22 @@ export async function createBeaconView(
     gateway.rotation.z = strength * 0.016 * gust
     // Combine the wind with a short drift toward the pointer. The button stays
     // fixed while the artwork moves, so the hit target never chases the cursor.
-    gateway.position.set(
-      signCenter.x +
-        strength * 3.5 * gust +
-        gateway.rotation.y * gateway.scale.x * 0.1,
-      signCenter.y +
-        strength * 1.15 * Math.sin(elapsed * 0.92 - phase) +
-        gateway.rotation.x * gateway.scale.y * 0.1,
-      0,
-    )
+    const driftX =
+      strength * 3.5 * gust +
+      gateway.rotation.y * gateway.scale.x * gatewaySize.width * 0.1
+    const driftY =
+      strength * 1.15 * Math.sin(elapsed * 0.92 - phase) +
+      gateway.rotation.x * gateway.scale.y * gatewaySize.height * 0.1
+    gateway.position.set(signCenter.x + driftX, signCenter.y + driftY, 0)
+    // Project the shared pose onto the HTML assembly. CSS uses a downward Y
+    // axis. Percentage translation keeps both layers aligned through the pan.
+    const m = orientation.makeRotationFromEuler(gateway.rotation).elements
+    const offsetX = (100 * driftX) / (gateway.scale.x * gatewaySize.width)
+    const offsetY = (-100 * driftY) / (gateway.scale.y * gatewaySize.height)
+    sign.style.transform = `translate(${offsetX}%, ${offsetY}%) matrix(${m[0]}, ${-m[1]}, ${-m[4]}, ${m[5]}, 0, 0)`
+    hardware.signal.value +=
+      ((button.hasAttribute('data-signal') ? 1 : 0) - hardware.signal.value) *
+      ease
     flight?.update()
     renderer.render(scene, camera)
     if (!canvas.hasAttribute('data-gateway-ready'))
@@ -180,9 +182,8 @@ export async function createBeaconView(
       window.removeEventListener('resize', resize)
       background.geometry.dispose()
       air.dispose()
-      gateway.geometry.dispose()
-      gateway.material.dispose()
-      signTexture.dispose()
+      hardware.dispose()
+      sign.style.removeProperty('transform')
       windMask.dispose()
       photograph.dispose()
       renderer.dispose()
