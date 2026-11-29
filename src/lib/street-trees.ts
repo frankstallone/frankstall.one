@@ -7,6 +7,7 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  MathUtils,
   Mesh,
   MeshPhongMaterial,
   Object3D,
@@ -90,8 +91,35 @@ const lowerRight: Joint[] = [
   [492, 335, 15, 0.25],
 ]
 
+const backBough: Joint[] = [
+  trunk[3],
+  [344, 375, -14, 2.25],
+  [358, 351, -29, 1.58],
+  [375, 331, -35, 1.05],
+  [388, 307, -36, 0.66],
+  [402, 294, -26, 0.31],
+]
+
+const nearBough: Joint[] = [
+  trunk[2],
+  [347, 400, 32, 2.3],
+  [371, 390, 43, 1.82],
+  [393, 394, 48, 1.26],
+  [416, 407, 54, 0.76],
+  [441, 429, 42, 0.32],
+]
+
 const mainTree: Tree = {
-  limbs: [trunk, leftFork, leader, upperRight, middleRight, lowerRight],
+  limbs: [
+    trunk,
+    leftFork,
+    leader,
+    upperRight,
+    middleRight,
+    lowerRight,
+    backBough,
+    nearBough,
+  ],
   sprays: [
     [leader[4], [282, 193, -9], 12],
     [leader[5], [289, 170, -9], 10],
@@ -100,6 +128,7 @@ const mainTree: Tree = {
     [leader[6], [348, 146, 9], 10],
     [leader[5], [355, 166, 12], 11],
     [leader[5], [371, 176, 10], 6],
+    [leader[6], [347, 174, -9], 10, 0.68],
     [leader[4], [328, 186, 14], 10],
     [leader[3], [287, 211, -8], 12],
     [leader[4], [292, 227, 4], 9, 0.72],
@@ -115,13 +144,17 @@ const mainTree: Tree = {
     [leftFork[3], [333, 315, -15], 17],
     [leftFork[2], [290, 336, 14], 17],
     [leftFork[2], [303, 359, -26], 20],
+    [leftFork[2], [323, 364, 9], 15],
     [leftFork[1], [290, 379, 2], 20],
+    [leftFork[1], [306, 404, 18], 17],
     [upperRight[2], [360, 249, 27], 16],
     [upperRight[3], [382, 220, 23], 16],
     [upperRight[4], [403, 210, 35], 13],
     [upperRight[5], [423, 201, 12], 13],
     [upperRight[6], [450, 210, 19], 10],
+    [upperRight[6], [442, 230, -4], 11, 0.88],
     [upperRight[5], [438, 231, 29], 11],
+    [upperRight[4], [405, 247, 3], 16, 0.87],
     [upperRight[3], [409, 261, 27], 16],
     [upperRight[2], [380, 272, 28], 16],
     [upperRight[2], [345, 278, -12], 14, 0.84],
@@ -140,8 +173,10 @@ const mainTree: Tree = {
     [middleRight[3], [411, 353, 21], 15, 0.94],
     [middleRight[3], [442, 330, 14], 12, 0.72],
     [middleRight[4], [451, 273, 34], 13],
+    [middleRight[4], [451, 311, -7], 15, 0.81],
     [middleRight[5], [469, 257, 26], 10],
     [middleRight[6], [490, 271, 21], 9],
+    [middleRight[6], [480, 285, 2], 8, 0.73],
     [middleRight[5], [467, 292, 34], 12],
     [middleRight[5], [479, 283, 16], 8, 0.72],
     [lowerRight[1], [372, 366, 39], 23],
@@ -156,8 +191,10 @@ const mainTree: Tree = {
     [lowerRight[4], [443, 371, 34], 14],
     [lowerRight[4], [453, 354, 11], 11, 0.82],
     [lowerRight[4], [460, 366, 27], 13],
+    [lowerRight[4], [447, 387, 18], 13, 0.86],
     [lowerRight[5], [476, 344, 31], 12],
     [lowerRight[5], [475, 363, 12], 11, 0.69],
+    [lowerRight[5], [471, 377, 9], 10, 0.74],
     [lowerRight[5], [488, 346, 19], 10, 0.84],
     [lowerRight[6], [500, 334, 20], 8],
     [lowerRight[6], [489, 345, 16], 8, 0.82],
@@ -169,11 +206,23 @@ const mainTree: Tree = {
     [trunk[4], [365, 386, -8], 16, 0.72],
     [lowerRight[2], [412, 415, 20], 18],
     [lowerRight[3], [447, 438, 17], 20],
+    [backBough[1], [333, 377, -31], 17, 0.79],
+    [backBough[2], [362, 369, -40], 14, 0.81],
+    [backBough[3], [389, 350, -43], 18, 0.87],
+    [backBough[4], [404, 325, -41], 13, 0.82],
+    [backBough[5], [419, 294, -24], 13, 0.76],
+    [nearBough[1], [322, 424, 40], 19, 0.8],
+    [nearBough[2], [369, 435, 54], 21, 0.89],
+    [nearBough[3], [402, 423, 48], 18, 0.94],
+    [nearBough[4], [420, 444, 43], 17, 0.92],
+    [nearBough[5], [451, 442, 38], 12, 0.81],
+    [leftFork[2], [332, 379, -17], 11, 0.82],
+    [trunk[4], [326, 384, 4], 9, 0.73],
   ],
   height: 315,
-  bend: 13.5,
-  blade: 7.1,
-  density: 1,
+  bend: 20,
+  blade: 7.2,
+  density: 1.16,
 }
 
 const storefrontTrunk: Joint[] = [
@@ -242,16 +291,23 @@ type Ring = { point: Vector3; radius: number }
 type Leaf = { point: Vector3; angle: Euler; size: number; color: Color }
 
 function makeTreeGeometry(tree: Tree, random: () => number) {
+  const foreground = tree === mainTree
+  const depth = foreground ? 1.32 : 1
   const positions: number[] = []
   const colors: number[] = []
   const leaves: Leaf[] = []
-  const bark = new Color('#1e1a16')
+  const bark = new Color(foreground ? '#1c1a16' : '#1e1a16')
   const deepLeaf = new Color('#101c1a')
   const litLeaf = new Color('#273a2e')
   const goldLeaf = new Color('#756347')
   const blueLeaf = new Color('#213638')
   const up = new Vector3(0, 0, 1)
   const varied = (low: number, high: number) => low + (high - low) * random()
+  const toWorld = (point: PhotoPoint | Joint) => {
+    const position = photoPoint(point)
+    position.z *= depth
+    return position
+  }
 
   function addWood(rings: Ring[], sides: number) {
     const facets = Array.from({ length: sides }, () => varied(0.57, 1.38))
@@ -291,20 +347,21 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
 
   for (const limb of tree.limbs) {
     addWood(
-      limb.map((joint) => ({ point: photoPoint(joint), radius: joint[3] })),
+      limb.map((joint) => ({ point: toWorld(joint), radius: joint[3] })),
       7,
     )
   }
 
   for (const [from, target, spread, fullness = 1] of tree.sprays) {
-    const start = photoPoint(from)
-    const tip = photoPoint(target)
+    const start = toWorld(from)
+    const tip = toWorld(target)
     const across = tip.clone().sub(start).cross(up).normalize()
+    const arch = foreground ? varied(-0.28, 0.37) : 0
     const elbow = start
       .clone()
       .lerp(tip, 0.56)
       .addScaledVector(up, spread * 0.18)
-      .addScaledVector(across, spread * varied(-0.17, 0.17))
+      .addScaledVector(across, spread * (arch + varied(-0.17, 0.17)))
     const radius = Math.min(from[3] * 0.62, spread * 0.069)
     addWood(
       [
@@ -325,12 +382,14 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
           : elbow.clone().lerp(tip, (along - 0.56) / 0.44)
       const sign = shoot % 2 === 0 ? -1 : 1
       const reach = along + (1 - along) * varied(0.3, 0.88)
-      const width = (0.45 + 0.55 * Math.sin(along * Math.PI)) * spread
+      const profile = 0.45 + 0.55 * Math.sin(along * Math.PI)
+      const width = profile * spread
       const shootTip = start
         .clone()
         .lerp(tip, reach)
-        .addScaledVector(across, sign * width * varied(0.3, 1.14))
-        .addScaledVector(up, spread * varied(-0.85, 0.85))
+        .addScaledVector(across, width * (arch + sign * varied(0.3, 1.14)))
+        .addScaledVector(up, spread * varied(-0.85, 0.85) * depth)
+      if (foreground) shootTip.y -= spread * profile * varied(-0.24, 0.45)
       const shootBend = shootStart
         .clone()
         .lerp(shootTip, 0.58)
@@ -361,7 +420,10 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
           siblingAngle + side * varied(0.6, 1.65),
           'ZYX',
         )
-        const size = tree.blade * varied(0.44, 1.56) * (1 - 0.23 * progress)
+        const size =
+          tree.blade *
+          varied(0.44, 1.56) *
+          (1 - (foreground ? 0.31 : 0.23) * progress)
         const color = deepLeaf
           .clone()
           .lerp(litLeaf, Math.pow(random(), 2) * 0.84)
@@ -446,17 +508,19 @@ const windShader = /* glsl */ `
   uniform vec3 streetTree;
 
   float streetGust(vec3 point) {
-    // Sweep a broad gust across the crown, followed by a smaller eddy.
-    float phase = streetTime * 1.51 - point.x * .021 - point.y * .014 + point.z * .019;
-    return sin(phase) + .31 * sin(phase * 1.71 + streetTime * .31);
+    // A front crosses the branches from left to right in about two seconds.
+    float delay = dot(point - vec3(270., -325., 0.), vec3(.0072, -.0011, .0019));
+    float time = streetTime - delay;
+    float phase = mod(time, 5.4);
+    float front = smoothstep(.20, .84, phase) * (1. - smoothstep(1.06, 1.94, phase));
+    return front * (.9 + .1 * sin(floor(time / 5.4) * 2.4));
   }
 
-  vec3 streetBend(vec3 point) {
+  vec3 streetBend(vec3 point, float gust) {
     float height = max(0., (point.y - streetTree.x) / streetTree.y);
-    float flex = height * sqrt(height);
-    float gust = streetGust(point);
-    float slip = sin(streetTime * 2.41 - point.x * .034 + point.y * .024);
-    return streetTree.z * flex * vec3(.24 + .65 * gust, -.13 * gust + .1 * slip, .27 * gust);
+    float flex = height * (.68 + .32 * height);
+    float drift = .09 * sin(streetTime * 1.65 - point.x * .033 + point.y * .012);
+    return streetTree.z * flex * vec3(.93 * gust + drift, -.19 * gust + .4 * drift, .27 * gust + .5 * drift);
   }
 `
 
@@ -480,11 +544,21 @@ function bendWithWind(
     )
 
     if (instancedLeaves) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying float leafSheen;',
+        )
+        .replace(
+          '#include <specularmap_fragment>',
+          '#include <specularmap_fragment>\nspecularStrength *= leafSheen;',
+        )
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-          attribute vec3 leafFlutter;
+          attribute vec4 leafTraits;
+          varying float leafSheen;
           vec3 flapLeaf(vec3 point, vec2 hinge) {
             point.yz = mat2(hinge.x, hinge.y, -hinge.y, hinge.x) * point.yz;
             return point;
@@ -495,23 +569,25 @@ function bendWithWind(
           `#include <beginnormal_vertex>
           vec3 stem = instanceMatrix[3].xyz;
           float gust = streetGust(stem);
-          float flutter = sin(streetTime * leafFlutter.y + leafFlutter.x);
-          float angle = gust * .21 + flutter * leafFlutter.z * (.38 + .32 * abs(gust));
+          float flutter = sin(streetTime * leafTraits.y + leafTraits.x);
+          float angle = gust * (.54 + .23 * leafTraits.z)
+                      + flutter * leafTraits.z * (.12 + .28 * gust);
           vec2 hinge = vec2(cos(angle), sin(angle));
-          objectNormal = flapLeaf(objectNormal, hinge);`,
+          objectNormal = flapLeaf(objectNormal, hinge);
+          leafSheen = leafTraits.w;`,
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
           mat3 basis = mat3(instanceMatrix);
           // Each instance has uniform scale. Convert the branch bend to its local axes.
-          vec3 bend = transpose(basis) * streetBend(stem) / dot(basis[0], basis[0]);
+          vec3 bend = transpose(basis) * streetBend(stem, gust) / dot(basis[0], basis[0]);
           transformed = flapLeaf(transformed, hinge) + bend;`,
         )
     } else {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += streetBend(position);',
+        '#include <begin_vertex>\ntransformed += streetBend(position, streetGust(position));',
       )
     }
   }
@@ -540,8 +616,8 @@ export function createStreetTrees() {
     const leafMaterial = new MeshPhongMaterial({
       side: DoubleSide,
       vertexColors: true,
-      specular: new Color('#27251e'),
-      shininess: 29,
+      specular: new Color('#66615b'),
+      shininess: 41,
       emissive: new Color('#293932'),
       emissiveIntensity: 0.017,
     })
@@ -549,7 +625,8 @@ export function createStreetTrees() {
     const blades = leafGeometry()
     const foliage = new InstancedMesh(blades, leafMaterial, leaves.length)
     const transform = new Object3D()
-    const flutter = new Float32Array(leaves.length * 3)
+    const traits = new Float32Array(leaves.length * 4)
+    const rootX = tree.limbs[0][0][0]
     leaves.forEach(({ point, angle, size, color }, leaf) => {
       transform.position.copy(point)
       transform.rotation.copy(angle)
@@ -557,12 +634,24 @@ export function createStreetTrees() {
       transform.updateMatrix()
       foliage.setMatrixAt(leaf, transform.matrix)
       foliage.setColorAt(leaf, color)
-      flutter.set(
-        [random() * Math.PI * 2, 4.5 + random() * 4.1, 0.38 + random() * 0.64],
-        leaf * 3,
+      // Most of the crown stays matte. A few exposed blades catch the sunset.
+      const exposure = MathUtils.clamp(
+        (point.x - rootX + point.z) / tree.height,
+        0,
+        1,
+      )
+      const sheen = random() < 0.02 + 0.16 * exposure ? 0.96 : 0.16
+      traits.set(
+        [
+          random() * Math.PI * 2,
+          3.6 + random() * 3.3,
+          0.38 + random() * 0.64,
+          sheen,
+        ],
+        leaf * 4,
       )
     })
-    blades.setAttribute('leafFlutter', new InstancedBufferAttribute(flutter, 3))
+    blades.setAttribute('leafTraits', new InstancedBufferAttribute(traits, 4))
     foliage.computeBoundingSphere()
     if (foliage.boundingSphere)
       foliage.boundingSphere.radius += windMargin + tree.blade * 1.6
