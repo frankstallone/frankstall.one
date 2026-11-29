@@ -36,6 +36,7 @@ const { variant } = Astro.props
       let targetLift = 0
       let liftStarted = 0
       let near = false
+      let requested = false
       let loading = false
       let failed = false
       let lost = false
@@ -94,13 +95,14 @@ const { variant } = Astro.props
       }
 
       const update = async () => {
+        if (!requested || signal.aborted) return
         if (!motion.matches) setLift(0)
-        if (near && !document.hidden && !paper && !loading && !failed) {
+        if (!document.hidden && !paper && !loading && !failed) {
           loading = true
           try {
             const source = '/media/skyway/original-paper.js'
             const { mountNewsprint } = await import(/* @vite-ignore */ source)
-            if (signal.aborted || !near || document.hidden) return
+            if (signal.aborted || document.hidden) return
             const stories = Array.from(
               sheet.querySelectorAll('.news-stories article'),
               (article) => ({
@@ -118,6 +120,36 @@ const { variant } = Astro.props
           }
         }
         queue()
+      }
+
+      const requestPaper = () => {
+        if (requested || signal.aborted) return
+        requested = true
+        window.removeEventListener('scroll', onEarlyScroll)
+        void update()
+      }
+      const onEarlyScroll = () => {
+        if (window.scrollY > 0) requestPaper()
+      }
+      // Start in the background after the opening flyby. Scrolling, a restored
+      // scroll position, or a link into the sheet takes priority over the hero.
+      const afterPageLoad = () => {
+        if (requested) return
+        const [flight] =
+          document.querySelector('.skyway-headlights')?.getAnimations() ?? []
+        if (flight) void flight.finished.then(requestPaper, requestPaper)
+        else requestPaper()
+      }
+      if (
+        window.scrollY > 0 ||
+        sheet.contains(document.querySelector(':target'))
+      ) {
+        requestPaper()
+      } else {
+        window.addEventListener('scroll', onEarlyScroll, passive)
+        if (document.readyState === 'complete') afterPageLoad()
+        else
+          window.addEventListener('load', afterPageLoad, { once: true, signal })
       }
 
       const onScroll = () => {
