@@ -175,7 +175,33 @@ export default defineConfig({
     responsiveStyles: true,
   },
   vite: {
-    plugins: [...tailwindVitePlugins, wgslPlugin],
+    plugins: [
+      ...tailwindVitePlugins,
+      wgslPlugin,
+      {
+        name: 'netlify-module-preload',
+        apply: 'build',
+        configEnvironment(name) {
+          const deployId = process.env.DEPLOY_ID
+          if (name !== 'client' || !deployId) return
+          // Astro tags JS imports for Netlify skew protection. Give Vite's
+          // dynamic-import preloads the same URL so the browser reuses them.
+          const query = new URLSearchParams({ dpl: deployId })
+          return {
+            build: {
+              modulePreload: {
+                resolveDependencies(_file, deps, { hostType }) {
+                  if (hostType !== 'js') return deps
+                  return deps.map((dep) =>
+                    /\.m?js$/.test(dep) ? `${dep}?${query}` : dep,
+                  )
+                },
+              },
+            },
+          }
+        },
+      },
+    ],
   },
   integrations: [
     astroExpressiveCode({
