@@ -3,14 +3,14 @@ import { expect, it } from 'vitest'
 import { createSkywayJump } from './skyway-jump'
 import { approachScale, jumpProgress, portraitLane } from './skyway-lanes'
 
-it('increases the apparent speed as the car approaches the jump', () => {
+it('grows by a larger fraction of its width on every beat into the jump', () => {
   const steps = Array.from({ length: 9 }, (_, i) =>
     approachScale((i / 8) * jumpProgress),
   )
-  const increments = steps.slice(1).map((scale, i) => scale - steps[i])
-  expect(increments[0]).toBeGreaterThan(0)
-  for (let i = 1; i < increments.length; i++) {
-    expect(increments[i]).toBeGreaterThan(increments[i - 1])
+  const growth = steps.slice(1).map((scale, i) => scale / steps[i])
+  expect(growth[0]).toBeGreaterThan(1)
+  for (let i = 1; i < growth.length; i++) {
+    expect(growth[i]).toBeGreaterThan(growth[i - 1])
   }
   expect(steps.at(-1)).toBeCloseTo(1)
 })
@@ -20,6 +20,8 @@ it('produces one exposure peak and clears the effect on completion or replay', (
   const fuel = new Texture()
   const jump = createSkywayJump(portraitLane, 1008 / 1351, plate, fuel)
   try {
+    expect(jump.update(jumpProgress - 0.0001)).toBe(0)
+    expect(jump.update(jumpProgress)).toBe(1)
     const exposure = Array.from({ length: 1001 }, (_, i) =>
       jump.update(i / 1000),
     )

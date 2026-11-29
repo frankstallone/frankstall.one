@@ -1,8 +1,18 @@
 ---
-import { flightSeconds, wideLane, portraitLane } from '../lib/skyway-lanes'
+import {
+  approachScale,
+  flightSeconds,
+  jumpProgress,
+  wideLane,
+  portraitLane,
+} from '../lib/skyway-lanes'
 
 // Keep the headlamp fallback on the same projected line as the mesh.
 const lanes = { wide: wideLane, portrait: portraitLane }
+// Bake the same projected widths into the CSS-only headlamp animation.
+const approachStops = Array.from({ length: 49 }, (_, i) =>
+  approachScale((i / 48) * jumpProgress).toFixed(5),
+)
 const lampStyle = Object.entries(lanes)
   .flatMap(([name, lane]) => [
     `--${name}-origin:${lane.vanishing[0] * 100}% ${lane.vanishing[1] * 100}%`,
@@ -42,7 +52,8 @@ const lampStyle = Object.entries(lanes)
     <span
       class="skyway-headlights"
       aria-hidden="true"
-      style={`${lampStyle};--flight-duration:${flightSeconds}s`}></span>
+      style={`${lampStyle};--flight-duration:${flightSeconds}s;--flight-approach:linear(${approachStops.join(',')})`}
+    ></span>
   </skyway-beacon>
 </div>
 

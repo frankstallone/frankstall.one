@@ -7,14 +7,14 @@ export type FlightLane = {
 
 export const wideLane: FlightLane = {
   vanishing: [0.63, 0.53],
-  jump: [0.63, 0.74],
-  width: 0.25,
+  jump: [0.63, 0.824],
+  width: 0.35,
 }
 
 export const portraitLane: FlightLane = {
   vanishing: [0.66, 0.685],
-  jump: [0.66, 0.8],
-  width: 0.31,
+  jump: [0.66, 0.846],
+  width: 0.434,
 }
 
 export const flightSeconds = 7
@@ -22,8 +22,8 @@ export const jumpProgress = 0.64
 
 export function approachScale(progress: number) {
   const t = Math.max(0, Math.min(1, progress / jumpProgress))
-  // Constant acceleration in depth. Perspective magnifies the last stretch
-  // of the approach as the distance between the camera and car shrinks.
-  const traveled = t * t
-  return 0.025 + (0.975 * traveled) / (1.85 - 0.85 * traveled)
+  // In a head-on shot the speed cue is proportional growth. Accelerate in
+  // log width so each equal beat enlarges the car by a greater fraction.
+  const travel = (t + t ** 3) / 2
+  return 0.035 ** (1 - travel)
 }

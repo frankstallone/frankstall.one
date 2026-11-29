@@ -139,7 +139,9 @@ export async function createBeaconView(
   let lastExposure = 0
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
-    if (now - previous < 1000 / 32) return
+    // Follow the display cadence during the final charge so the fastest
+    // part of the approach doesn't skip every other available frame.
+    if (!jump.corona.visible && now - previous < 1000 / 32) return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
     elapsed += dt

@@ -54,7 +54,7 @@ const fragmentShader = `
       float energy = charge * min(.97, core + .56*spill);
       vec3 arc = mix(vec3(.20,.55,1.), vec3(.90,.97,1.), min(1.,core));
       light = vec4(arc*energy, energy) + light*(1.-energy);
-      float burst = smoothstep(-.092,-.01,age) * (1.-smoothstep(.04,.33,age));
+      float burst = step(0.,age) * (1.-smoothstep(.04,.33,age));
       float radius = mix(.026,.76,smoothstep(-.18,.04,age));
       float bloom = burst * exp(-dot(p-center,p-center)/(radius*radius));
       vec3 optics = mix(vec3(.49,.62,1.), vec3(.99,.98,1.), bloom);
@@ -155,10 +155,7 @@ export function createSkywayJump(
         charge * (1 - MathUtils.smoothstep(age, 0.04, 0.28))
       // The unmasked hero layer carries this single exposure peak across the
       // type, roofs and feathered image edges as well as the WebGL canvas.
-      return (
-        MathUtils.smoothstep(age, -0.095, 0.005) *
-        (1 - MathUtils.smoothstep(age, 0.055, 0.37))
-      )
+      return age < 0 ? 0 : 1 - MathUtils.smoothstep(age, 0.055, 0.37)
     },
     dispose() {
       geometry.dispose()

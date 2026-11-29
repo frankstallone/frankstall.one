@@ -157,6 +157,7 @@
     inset: 0;
     transform-origin: var(--wide-origin);
     animation: skyway-pass var(--flight-duration) linear 1.2s both;
+    animation-timing-function: var(--flight-approach);
     pointer-events: none;
   }
 
@@ -177,20 +178,10 @@
 @keyframes skyway-pass {
   0% {
     opacity: 0;
-    transform: scale(0.025);
+    transform: scale(0);
   }
   12% {
     opacity: 1;
-    transform: scale(0.044);
-  }
-  32% {
-    transform: scale(0.174);
-  }
-  48% {
-    transform: scale(0.425);
-  }
-  58% {
-    transform: scale(0.72);
   }
   63.99% {
     opacity: 1;
