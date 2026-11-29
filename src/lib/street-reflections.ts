@@ -14,6 +14,7 @@ import {
   Vector2,
   WebGLRenderer,
 } from 'three'
+import { createStreetLightRays } from './street-light-rays'
 import { createStreetTrees } from './street-trees'
 
 const streetWidth = 1600
@@ -137,7 +138,8 @@ export async function createStreetReflections(host: HTMLElement) {
   const dusk = new DirectionalLight(0xffc088, 2.3)
   dusk.position.set(540, -220, 210)
   dusk.target.position.set(340, -280, 0)
-  scene.add(trees.group, fill, dusk, dusk.target)
+  const rays = createStreetLightRays(trees.foreground, dusk)
+  scene.add(trees.group, fill, dusk, dusk.target, rays.mesh)
 
   const crop = new Vector2()
   const clock = { value: 0 }
@@ -193,6 +195,7 @@ export async function createStreetReflections(host: HTMLElement) {
     clock.value += Math.min((time - previous) / 1000, 0.1)
     previous = time
     trees.update(clock.value)
+    rays.capture(renderer, scene, camera)
     renderer.render(scene, camera)
     if (!canvas.isConnected) host.append(canvas)
   }
@@ -227,6 +230,7 @@ export async function createStreetReflections(host: HTMLElement) {
       observer.disconnect()
       for (const occluder of occluders) occluder.geometry.dispose()
       depth.dispose()
+      rays.dispose()
       trees.dispose()
       road.geometry.dispose()
       road.material.dispose()

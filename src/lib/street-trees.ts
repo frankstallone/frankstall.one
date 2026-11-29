@@ -288,7 +288,13 @@ function seededRandom(seed: number) {
 }
 
 type Ring = { point: Vector3; radius: number }
-type Leaf = { point: Vector3; angle: Euler; size: number; color: Color }
+type Leaf = {
+  point: Vector3
+  angle: Euler
+  size: number
+  color: Color
+  flutterGain: number
+}
 
 function makeTreeGeometry(tree: Tree, random: () => number) {
   const foreground = tree === mainTree
@@ -363,6 +369,7 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
       .addScaledVector(up, spread * 0.18)
       .addScaledVector(across, spread * (arch + varied(-0.17, 0.17)))
     const radius = Math.min(from[3] * 0.62, spread * 0.069)
+    const twigFlex = 1 - MathUtils.smoothstep(radius, 0.12, 0.93)
     addWood(
       [
         { point: start, radius },
@@ -432,7 +439,12 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
           Math.max(0, stem.x - 330) / 165 + Math.max(0, stem.z) / 55
         if (random() < 0.042 * exposed * progress)
           color.lerp(goldLeaf, varied(0.22, 0.59))
-        leaves.push({ point: stem, angle, size, color })
+        // Thin twig ends move more freely than the leaves near their base.
+        const terminal = MathUtils.smoothstep(progress, 0.28, 0.96)
+        const flutterGain = foreground
+          ? 1.1 + terminal * (0.2 + 0.14 * twigFlex)
+          : 1
+        leaves.push({ point: stem, angle, size, color, flutterGain })
       }
     }
   }
@@ -558,6 +570,7 @@ function bendWithWind(
           '#include <common>',
           `#include <common>
           attribute vec4 leafTraits;
+          attribute float leafFlutterGain;
           varying float leafSheen;
           vec3 flapLeaf(vec3 point, vec2 hinge) {
             point.yz = mat2(hinge.x, hinge.y, -hinge.y, hinge.x) * point.yz;
@@ -571,7 +584,7 @@ function bendWithWind(
           float gust = streetGust(stem);
           float flutter = sin(streetTime * leafTraits.y + leafTraits.x);
           float angle = gust * (.54 + .23 * leafTraits.z)
-                      + flutter * leafTraits.z * (.12 + .28 * gust);
+                      + flutter * leafTraits.z * leafFlutterGain * (.12 + .28 * gust);
           vec2 hinge = vec2(cos(angle), sin(angle));
           objectNormal = flapLeaf(objectNormal, hinge);
           leafSheen = leafTraits.w;`,
@@ -597,7 +610,7 @@ export function createStreetTrees() {
   const group = new Group()
   group.name = 'Street trees'
   const seconds = { value: 0 }
-  const disposers = [mainTree, ...distantTrees].map((tree, index) => {
+  const trees = [mainTree, ...distantTrees].map((tree, index) => {
     const random = seededRandom(53513 + index * 731)
     const { wood, leaves } = makeTreeGeometry(tree, random)
     const woodMaterial = new MeshPhongMaterial({
@@ -626,8 +639,9 @@ export function createStreetTrees() {
     const foliage = new InstancedMesh(blades, leafMaterial, leaves.length)
     const transform = new Object3D()
     const traits = new Float32Array(leaves.length * 4)
+    const flutterGains = new Float32Array(leaves.length)
     const rootX = tree.limbs[0][0][0]
-    leaves.forEach(({ point, angle, size, color }, leaf) => {
+    leaves.forEach(({ point, angle, size, color, flutterGain }, leaf) => {
       transform.position.copy(point)
       transform.rotation.copy(angle)
       transform.scale.setScalar(size)
@@ -650,30 +664,39 @@ export function createStreetTrees() {
         ],
         leaf * 4,
       )
+      flutterGains[leaf] = flutterGain
     })
     blades.setAttribute('leafTraits', new InstancedBufferAttribute(traits, 4))
+    blades.setAttribute(
+      'leafFlutterGain',
+      new InstancedBufferAttribute(flutterGains, 1),
+    )
     foliage.computeBoundingSphere()
     if (foliage.boundingSphere)
       foliage.boundingSphere.radius += windMargin + tree.blade * 1.6
     group.add(branches, foliage)
 
-    return () => {
-      wood.dispose()
-      woodMaterial.dispose()
-      blades.dispose()
-      leafMaterial.dispose()
-      foliage.dispose()
+    return {
+      meshes: [branches, foliage] as const,
+      dispose() {
+        wood.dispose()
+        woodMaterial.dispose()
+        blades.dispose()
+        leafMaterial.dispose()
+        foliage.dispose()
+      },
     }
   })
 
   return {
     group,
+    foreground: trees[0].meshes,
     update(time: number) {
       seconds.value = time
     },
     dispose() {
       group.removeFromParent()
-      disposers.forEach((dispose) => dispose())
+      trees.forEach((tree) => tree.dispose())
       group.clear()
     },
   }
