@@ -9,7 +9,10 @@ export const windFragment = `
 
   void main() {
     vec4 mask = texture2D(windMask, artUV);
-    if (mask.r < 0.001) discard;
+    // The picture already fades into the street. Fade out the moving copy
+    // before that blend so it cannot build up a second layer of sky there.
+    float opacity = featherRoof ? smoothstep(0.97, 1.0, mask.a) : 1.;
+    if (mask.r < 0.001 || opacity < 0.001) discard;
 
     float phase = artUV.x * 4.0 + artUV.y * 2.5;
     float breeze = sin(seconds * 0.76 - phase) + 0.36 * sin(seconds * 1.13 - phase * 1.7);
@@ -17,7 +20,7 @@ export const windFragment = `
 
     vec2 sampleUV = artUV - smoothstep(0.0, 1.5, seconds) * drift / artSize;
     vec3 color = texture2D(photo, sampleUV).rgb;
-    gl_FragColor = vec4(color, featherRoof ? mask.a : 1.);
+    gl_FragColor = vec4(color, opacity);
     #include <colorspace_fragment>
   }
 `
