@@ -14,8 +14,13 @@
   block-size: 100svh;
   overflow: hidden;
   container-type: size;
-  background: var(--color-blue-1000) url('/media/skyway/street.webp') center /
-    cover no-repeat;
+  background: var(--color-blue-1000);
+}
+
+.street-plate {
+  position: absolute;
+  inset: 0;
+  background: url('/media/skyway/street.webp') center / cover no-repeat;
 }
 
 .skyway-opening {
@@ -29,8 +34,7 @@
   aspect-ratio: auto;
 }
 
-/* Composite the live beacons over the panorama at full strength. At the end
-   of the pan the entire assembled scene fades into the beacon-free street. */
+/* Bring the road into view while only the upper edge of the paper is visible. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll(root block)) {
     .skyway-opening {
@@ -51,9 +55,10 @@
       aspect-ratio: 1920 / 1688;
       translate: -50% 0;
       transform-origin: center top;
-      animation: descend-to-street linear both;
-      animation-range: 0px 115svh;
-      background: url('/media/skyway/skyway-descent.webp') center / 100% 100%;
+      animation: descend-to-street cubic-bezier(0.22, 0.64, 0.42, 1) both;
+      animation-range: 0px 45svh;
+      background: url('/media/skyway/skyway-descent.webp') center / cover
+        no-repeat;
     }
 
     .live-skyway .skyway-frame {
@@ -75,18 +80,19 @@
       pointer-events: auto;
     }
 
-    .paper-pages {
-      --paper-rise: 45svh;
+    .street-story > .paper-pages {
+      --paper-rise: 16svh;
+      padding-block-start: 0;
       margin-block-start: calc(-1 * var(--paper-rise));
       animation: approach-paper linear both;
-      animation-range: 0px 55svh;
+      animation-range: 0px 72svh;
     }
 
     /* Fragment navigation measures the transformed position before it jumps.
        Discount the entrance offset so the heading lands inside the viewport. */
     .news-sheet :is(#main, #contact, #book-call) {
       animation: paper-anchor-offset linear both;
-      animation-range: 0px 55svh;
+      animation-range: 0px 72svh;
     }
 
     .skyway-opening :is(.site-header, .home-intro) {
@@ -109,11 +115,14 @@
   }
 }
 
-/* The foreground travels its own scroll distance plus the initial offset.
-   Once it clears the hero, both halves continue in normal document flow. */
+/* Let the masthead peek into view on the first scroll, then lift the
+   unfolded sheet over the street. Both panels continue in document flow. */
 @keyframes approach-paper {
   from {
     transform: translateY(var(--paper-rise));
+  }
+  25% {
+    transform: translateY(calc(var(--paper-rise) + 9svh));
   }
   to {
     transform: translateY(0);
@@ -123,6 +132,11 @@
 @keyframes paper-anchor-offset {
   from {
     scroll-margin-block-start: calc(var(--paper-rise) + var(--spacing-s));
+  }
+  25% {
+    scroll-margin-block-start: calc(
+      var(--paper-rise) + 9svh + var(--spacing-s)
+    );
   }
   to {
     scroll-margin-block-start: var(--spacing-s);
@@ -161,7 +175,7 @@
   position: relative;
   display: grid;
   justify-items: center;
-  padding: 0 0 clamp(3rem, 12svh, 9rem);
+  padding: clamp(7rem, 28svh, 17rem) 0 clamp(3rem, 12svh, 9rem);
 }
 
 .news-sheet {
@@ -587,46 +601,94 @@
   }
 }
 
-/* The live portrait photograph occupies the top 1700 rows of this panorama. */
+/* Give a tall screen more of both storefronts. The lower photograph is a
+   uniform crop. Its soft top edge joins the storm clouds above the roofs. */
 @media (orientation: portrait) {
-  .street-camera {
-    background-image: url('/media/skyway/street-portrait.webp');
+  .street-story {
+    --road-height: 65svh;
+    --portrait-pan: 46svh;
   }
+  .street-plate {
+    background: url('/media/skyway/beacons-wide-2k.webp') 12% top / auto 165svh
+      no-repeat;
+  }
+  .street-plate::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    block-size: var(--road-height);
+    background: url('/media/skyway/street.webp') center / cover no-repeat;
+    mask-image: linear-gradient(transparent, black 17%);
+  }
+  .street-plate street-reflections {
+    inset-block-start: auto;
+    block-size: var(--road-height);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
       .live-skyway {
-        inset-inline: auto 0;
-        inline-size: max(100cqw, calc(100cqh * 1008 / 1351));
-        aspect-ratio: 1268 / 2480;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        aspect-ratio: auto;
         translate: none;
         animation-name: descend-to-street-portrait;
-        background-image: url('/media/skyway/descent-portrait.webp');
+        background: transparent;
       }
       .live-skyway .skyway-frame {
-        inset: 0 auto auto 0;
-        width: 100%;
-        aspect-ratio: 1008 / 1351;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        aspect-ratio: auto;
         translate: none;
-        mask-image:
-          linear-gradient(220deg, black 83%, transparent 87%),
-          linear-gradient(160deg, black 86%, transparent 89.5%),
-          linear-gradient(black 91%, transparent 99%);
+        mask-image: linear-gradient(black 47%, transparent 54%);
+        mask-size: 100% 220%;
+        animation: uncover-street linear both;
+        animation-range: 0px 42svh;
+      }
+      .street-plate {
+        /* Overscan the sky so it still covers the top of the viewport while
+           the foreground and the opening sky travel at different speeds. */
+        inset-block-start: calc(-1 * var(--portrait-pan));
+        animation: raise-street cubic-bezier(0.22, 0.64, 0.42, 1) both;
+        animation-range: 0px 45svh;
+      }
+      .skyway-home :is(.live-skyway .skyway-frame, .street-plate) {
+        animation-timeline: scroll(root block);
       }
     }
   }
 }
 
-@keyframes descend-to-street-portrait {
+@keyframes uncover-street {
   from {
-    transform: translateY(-34.274%);
-  }
-  94% {
-    opacity: 1;
-    transform: translate(calc((100% - 100cqw) / 2), -65.726%);
+    mask-position: center top;
   }
   to {
-    opacity: 0;
+    mask-position: center bottom;
+  }
+}
+
+@keyframes raise-street {
+  from {
+    transform: translateY(var(--portrait-pan));
+  }
+  94%,
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes descend-to-street-portrait {
+  from {
+    transform: translateY(0);
+  }
+  94%,
+  to {
+    transform: translateY(calc(-1 * var(--portrait-pan)));
+  }
+  to {
     visibility: hidden;
-    transform: translate(calc((100% - 100cqw) / 2), -65.726%);
   }
 }

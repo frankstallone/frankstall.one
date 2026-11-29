@@ -15,13 +15,12 @@ import {
 const fragmentShader = `
   uniform sampler2D plate;
   uniform vec2 crop, texel;
-  uniform float seconds, portrait;
+  uniform float seconds;
   varying vec2 viewUV;
   void main() {
     vec2 uv = (viewUV - 0.5) * crop + 0.5;
     float depth = 1.0 - uv.y;
-    float curb = mix(0.50, 0.54, portrait)
-      + abs(uv.x - 0.50) * mix(0.33, 0.12, portrait);
+    float curb = 0.50 + abs(uv.x - 0.50) * 0.33;
     float road = smoothstep(curb + 0.025, curb + 0.16, depth);
     if (road < 0.001) discard;
     vec3 base = texture2D(plate, uv).rgb;
@@ -34,14 +33,9 @@ const fragmentShader = `
     #include <colorspace_fragment>
   }`
 
-export async function createStreetReflections(
-  host: HTMLElement,
-  portrait: boolean,
-) {
+export async function createStreetReflections(host: HTMLElement) {
   const texture = await new TextureLoader().loadAsync(
-    portrait
-      ? '/media/skyway/street-portrait.webp'
-      : '/media/skyway/street.webp',
+    '/media/skyway/street.webp',
   )
   texture.colorSpace = SRGBColorSpace
   const canvas = document.createElement('canvas')
@@ -67,7 +61,6 @@ export async function createStreetReflections(
       crop: { value: new Vector2() },
       texel: { value: new Vector2(1 / width, 1 / height) },
       seconds: { value: 0 },
-      portrait: { value: Number(portrait) },
     },
     vertexShader: `varying vec2 viewUV;
       void main() { viewUV = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
