@@ -67,11 +67,7 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         x = y = 0
       }
 
-      const active = () =>
-        visible &&
-        !document.hidden &&
-        !reduced.matches &&
-        getComputedStyle(this).visibility !== 'hidden'
+      const active = () => visible && !document.hidden && !reduced.matches
       const sync = async () => {
         if (view) return view.setActive(active())
         if (attempted || !active()) return
@@ -104,22 +100,6 @@ import { cssLane, wideLane, portraitLane } from '../lib/skyway-lanes'
         void sync()
       })
       observer.observe(this)
-      // The sticky camera remains in the viewport after the sky fades. Pause
-      // the flight at that boundary and wake it when the reader scrolls back.
-      const camera = this.closest('.live-skyway')
-      for (const event of [
-        'animationstart',
-        'animationend',
-        'animationcancel',
-      ]) {
-        camera?.addEventListener(
-          event,
-          (e) => {
-            if (e.target === camera) void sync()
-          },
-          options,
-        )
-      }
       document.addEventListener('visibilitychange', sync, options)
       button.addEventListener(
         'pointermove',

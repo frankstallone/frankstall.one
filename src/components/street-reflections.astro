@@ -19,8 +19,6 @@
   class StreetReflections extends HTMLElement {
     private stop?: () => void
     connectedCallback() {
-      const pages = this.closest('main')?.querySelector('.paper-pages')
-      if (!pages) return
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
       let view: Awaited<ReturnType<typeof createStreetReflections>> | undefined
@@ -51,7 +49,7 @@
         wanted = entry.isIntersecting
         void sync()
       })
-      observer.observe(pages)
+      observer.observe(this)
       this.stop = () => {
         events.abort()
         observer.disconnect()

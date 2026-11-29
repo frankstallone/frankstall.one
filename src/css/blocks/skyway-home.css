@@ -23,6 +23,10 @@
   background: url('/media/skyway/street.webp') center / cover no-repeat;
 }
 
+.panorama-road {
+  display: none;
+}
+
 .skyway-opening {
   margin-block-start: -100svh;
 }
@@ -37,7 +41,14 @@
 /* Bring the road into view while only the upper edge of the paper is visible. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll(root block)) {
+    /* Keep the composed panorama on screen all the way through the paper.
+       The separate still only serves the layout without scroll animation. */
+    .street-camera {
+      display: none;
+    }
+
     .skyway-opening {
+      margin-block-start: 0;
       position: sticky;
       top: 0;
       pointer-events: none;
@@ -55,10 +66,20 @@
       aspect-ratio: 1920 / 1688;
       translate: -50% 0;
       transform-origin: center top;
-      animation: descend-to-street cubic-bezier(0.22, 0.64, 0.42, 1) both;
-      animation-range: 0px 45svh;
+      animation: descend-to-street cubic-bezier(0.32, 0.54, 0.52, 1) both;
+      animation-range: 0px 63svh;
       background: url('/media/skyway/skyway-descent.webp') center / cover
         no-repeat;
+    }
+
+    /* The bottom 1080 rows of the 1688px panorama are the street photo.
+       Put its reflected light in that same coordinate system during the pan. */
+    .panorama-road {
+      display: block;
+      position: absolute;
+      inset: auto 0 0;
+      aspect-ratio: 16 / 9;
+      pointer-events: none;
     }
 
     .live-skyway .skyway-frame {
@@ -148,13 +169,7 @@
     transform: translateX(min(0px, calc((100cqw - 100%) / 2))) scale(1.036)
       translateY(-31.31%);
   }
-  94% {
-    opacity: 1;
-    transform: translateY(-68.01%);
-  }
   to {
-    opacity: 0;
-    visibility: hidden;
     transform: translateY(-68.01%);
   }
 }
@@ -606,7 +621,6 @@
 @media (orientation: portrait) {
   .street-story {
     --road-height: 65svh;
-    --portrait-pan: 46svh;
   }
   .street-plate {
     background: url('/media/skyway/beacons-wide-2k.webp') 12% top / auto 165svh
@@ -620,75 +634,44 @@
     background: url('/media/skyway/street.webp') center / cover no-repeat;
     mask-image: linear-gradient(transparent, black 17%);
   }
-  .street-plate street-reflections {
-    inset-block-start: auto;
-    block-size: var(--road-height);
-  }
 
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
+      /* The upper 1008 × 1351 region is the portrait hero. The road starts
+         behind its roofline. These two regions never move independently. */
       .live-skyway {
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        aspect-ratio: auto;
+        inset-inline: auto 0;
+        inline-size: max(100cqw, calc(100cqh * 1008 / 1351));
+        aspect-ratio: 1008 / 1850;
         translate: none;
         animation-name: descend-to-street-portrait;
-        background: transparent;
+        background: var(--color-blue-1000);
+      }
+      .panorama-road {
+        aspect-ratio: 1008 / 1032;
+        background: url('/media/skyway/street.webp') center / cover no-repeat;
       }
       .live-skyway .skyway-frame {
-        inset: 0;
+        inset: 0 0 auto;
         inline-size: 100%;
-        block-size: 100%;
-        aspect-ratio: auto;
+        aspect-ratio: 1008 / 1351;
         translate: none;
-        mask-image: linear-gradient(black 47%, transparent 54%);
-        mask-size: 100% 220%;
-        animation: uncover-street linear both;
-        animation-range: 0px 42svh;
-      }
-      .street-plate {
-        /* Overscan the sky so it still covers the top of the viewport while
-           the foreground and the opening sky travel at different speeds. */
-        inset-block-start: calc(-1 * var(--portrait-pan));
-        animation: raise-street cubic-bezier(0.22, 0.64, 0.42, 1) both;
-        animation-range: 0px 45svh;
-      }
-      .skyway-home :is(.live-skyway .skyway-frame, .street-plate) {
-        animation-timeline: scroll(root block);
+        /* Fixed feather above the two roof slopes, below the beacon lane. */
+        mask-image:
+          linear-gradient(213deg, black 82.5%, transparent 85.5%),
+          linear-gradient(163deg, black 88.2%, transparent 91.3%),
+          linear-gradient(black 96%, transparent 99.5%);
       }
     }
   }
 }
 
-@keyframes uncover-street {
-  from {
-    mask-position: center top;
-  }
-  to {
-    mask-position: center bottom;
-  }
-}
-
-@keyframes raise-street {
-  from {
-    transform: translateY(var(--portrait-pan));
-  }
-  94%,
-  to {
-    transform: translateY(0);
-  }
-}
-
 @keyframes descend-to-street-portrait {
   from {
-    transform: translateY(0);
-  }
-  94%,
-  to {
-    transform: translateY(calc(-1 * var(--portrait-pan)));
+    /* Start centered on the opening photograph, 1351 of the 1850 rows. */
+    transform: translateY(calc(-50% * 1351 / 1850));
   }
   to {
-    visibility: hidden;
+    transform: translate(calc((100% - 100cqw) / 2), calc(50svh - 100%));
   }
 }
