@@ -11,7 +11,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createSkywayFlight } from './skyway-flight'
-import { createGatewayRelief, gatewaySize } from './skyway-gateway'
+import { createGatewayModel, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
 
 export type BeaconView = {
@@ -68,8 +68,8 @@ export async function createBeaconView(
   })
   const background = new Mesh(new PlaneGeometry(width, height), air)
   background.position.set(width / 2, height / 2, -width)
-  const relief = createGatewayRelief(sign)
-  const gateway = relief.mesh
+  const model = createGatewayModel(sign)
+  const gateway = model.group
   const signCenter = new Vector2()
   scene.add(background, gateway)
   let disposed = false
@@ -142,9 +142,8 @@ export async function createBeaconView(
         gateway.rotation.x * gateway.scale.y * gatewaySize.height * 0.1,
       0,
     )
-    relief.signal.value +=
-      ((button.hasAttribute('data-signal') ? 1 : 0) - relief.signal.value) *
-      ease
+    model.signal.value +=
+      ((button.hasAttribute('data-signal') ? 1 : 0) - model.signal.value) * ease
     flight?.update()
     renderer.render(scene, camera)
     if (!canvas.hasAttribute('data-gateway-ready'))
@@ -152,8 +151,8 @@ export async function createBeaconView(
   }
   return {
     aim(x, y) {
-      targetX = x * 0.23
-      targetY = -y * 0.14
+      targetX = x * 0.3
+      targetY = -y * 0.17
     },
     setActive(active) {
       if (active && !frame) {
@@ -176,7 +175,7 @@ export async function createBeaconView(
       window.removeEventListener('resize', resize)
       background.geometry.dispose()
       air.dispose()
-      relief.dispose()
+      model.dispose()
       windMask.dispose()
       photograph.dispose()
       renderer.dispose()
