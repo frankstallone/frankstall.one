@@ -2,6 +2,7 @@
 import ThreeDPaper from '@components/three-d-paper.astro'
 import ContactBook from '@components/ContactBook.astro'
 import Footer from '@components/Footer.astro'
+import LyonEstatesScene from '@components/lyon-estates-scene.astro'
 import Head from '@components/Head.astro'
 import HomeHero from '@components/HomeHero.astro'
 import type { Header } from '@types'
@@ -30,6 +31,6 @@ const { meta } = Astro.props
         </div>
       </div>
     </main>
-    <div class="skyway-horizon"><Footer /></div>
+    <Footer><LyonEstatesScene slot="scene" /></Footer>
   </body>
 </html>
