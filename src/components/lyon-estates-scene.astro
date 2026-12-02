@@ -1,0 +1,82 @@
+<lyon-estates-scene aria-hidden="true">
+  <picture>
+    <source
+      media="(max-aspect-ratio: 5/4)"
+      srcset="/media/skyway/lyon-estates-tall.webp"
+      width="720"
+      height="2150"
+    />
+    <img
+      src="/media/skyway/lyon-estates-dusk.webp"
+      alt=""
+      width="1560"
+      height="1240"
+      loading="lazy"
+      decoding="async"
+    />
+  </picture>
+</lyon-estates-scene>
+
+<style>
+  lyon-estates-scene,
+  lyon-estates-scene :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* These two stills come from the neutral procedural camera. Fit their
+     horizontal film gate and line up the vanishing point at any height. */
+  lyon-estates-scene img {
+    position: absolute;
+    top: calc(var(--lyon-horizon) * 100%);
+    width: 100%;
+    height: auto;
+    transform: translateY(-48%);
+  }
+
+  @media (max-aspect-ratio: 5/4) {
+    lyon-estates-scene img {
+      transform: translateY(-38%);
+    }
+  }
+</style>
+
+<script>
+  class LyonEstatesScene extends HTMLElement {
+    private observer?: IntersectionObserver
+    private lifetime?: AbortController
+
+    connectedCallback() {
+      const lifetime = new AbortController()
+      this.lifetime = lifetime
+      this.observer = new IntersectionObserver(
+        ([entry], observer) => {
+          if (!entry.isIntersecting) return
+          observer.disconnect()
+          void this.mountScene(lifetime.signal)
+        },
+        { rootMargin: '200px' },
+      )
+      this.observer.observe(this)
+    }
+
+    private async mountScene(signal: AbortSignal) {
+      try {
+        const { renderEstates } = await import('./lyon-estates/scene')
+        if (!signal.aborted) renderEstates(this, signal)
+      } catch {
+        // The still from the procedural scene stays visible if WebGL is unavailable.
+      }
+    }
+
+    disconnectedCallback() {
+      this.observer?.disconnect()
+      this.lifetime?.abort()
+    }
+  }
+
+  if (!customElements.get('lyon-estates-scene'))
+    customElements.define('lyon-estates-scene', LyonEstatesScene)
+</script>
