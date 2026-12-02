@@ -1,180 +1,247 @@
-/* ─────────────────────────────────────────────────────────
- * ANIMATION STORYBOARD
- *
- * Read top-to-bottom. Each value is ms after open trigger.
- *
- *    0ms  backdrop fades in
- *   40ms  panel rises and fades in
- *   90ms  table-of-contents links fade/slide in
- * ───────────────────────────────────────────────────────── */
-
-.post__toc-fab {
-  position: fixed;
-  inset-inline-end: var(--spacing-s);
-  inset-block-end: calc(var(--spacing-s) + env(safe-area-inset-bottom, 0px));
+.post__toc {
+  --toc-ink: var(--color-indigo-600);
+  --toc-rule: var(--color-gray-600);
+  --toc-bend: 6px;
   display: block;
-  z-index: 40;
-
-  --toc-backdrop-duration: 160ms;
-  --toc-panel-enter-delay: 40ms;
-  --toc-panel-enter-duration: 200ms;
-  --toc-panel-exit-duration: 140ms;
-  --toc-links-enter-delay: 90ms;
-  --toc-links-duration: 180ms;
+  margin-block-end: var(--spacing-l);
+  font-family: var(--font-base);
 }
 
-.post__toc-fallback {
-  --flow-space: var(--spacing-2xs);
-  max-inline-size: var(--measure, 85ch);
-  margin-inline: auto;
-  margin-block-end: var(--spacing-m);
-}
-
-.post__toc-fallback-title {
-  margin: 0;
-}
-
-.post__toc-fallback-list {
-  margin: 0;
-  padding: 0;
-}
-
-.post__toc-fallback a {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
-.post__toc-fab-button {
-  @apply border border-gray-700 bg-gray-1400 text-gray-100 font-display text-step-00;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-2xs);
-  min-block-size: 44px;
-  border-radius: var(--radius-md);
-  padding-inline: var(--spacing-s);
-  padding-block: var(--spacing-2xs);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.25) inset,
-    0 12px 30px rgb(0 0 0 / 0.2);
-  touch-action: manipulation;
-}
-
-.post__toc-panel {
-  position: fixed;
-  inset-inline-end: var(--spacing-s);
-  inset-inline-start: var(--spacing-s);
-  inset-block-end: calc(
-    var(--spacing-s) + env(safe-area-inset-bottom, 0px) + 3.75rem
-  );
-  max-block-size: min(70vh, 30rem);
-  overflow: auto;
-  z-index: 30;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(8px);
-  transition:
-    opacity var(--toc-panel-exit-duration) var(--motion-ease-out),
-    transform var(--toc-panel-exit-duration) var(--motion-ease-out),
-    visibility 0s linear var(--toc-panel-exit-duration);
-}
-
+.post__toc-toggle,
+.post__toc-close,
 .post__toc-backdrop {
-  position: fixed;
-  inset: 0;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  background: rgb(16 16 16 / 0.4);
-  z-index: 20;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity var(--toc-backdrop-duration) var(--motion-ease-out),
-    visibility 0s linear var(--toc-backdrop-duration);
+  display: none;
 }
 
-.post__toc-panel-header {
+.post__toc-header {
   display: flex;
   align-items: center;
+  gap: var(--spacing-2xs);
   justify-content: space-between;
-  gap: var(--spacing-xs);
   margin-block-end: var(--spacing-2xs);
 }
 
-.post__toc-panel-title {
+.post__toc-header h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-step-00);
+  font-weight: var(--font-weight-medium);
+}
+
+.post__toc-tree,
+.post__toc-tree ul {
   margin: 0;
+  padding: 0;
 }
 
-.post__toc-close {
-  @apply border border-gray-700 bg-transparent text-gray-1400 text-step-00;
-  min-block-size: 1.75rem;
-  padding-inline: var(--spacing-2xs);
-  padding-block: 0.125rem;
-  border-radius: var(--radius-md);
-  touch-action: manipulation;
+.post__toc-tree {
+  position: relative;
+  margin-inline-start: 0.55rem;
 }
 
-.post__toc-panel a {
-  display: inline-block;
-  padding-inline: var(--spacing-3xs);
-  padding-block: 0.125rem;
-  border-right: 2px solid transparent;
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity var(--toc-links-duration) var(--motion-ease-out),
-    transform var(--toc-links-duration) var(--motion-ease-out);
+/* The neutral spine ends where the last elbow begins. The ink follows the
+   current link, including when a title wraps or a nested heading is active. */
+.post__toc-tree::before,
+.post__toc-tree::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--toc-bend);
+  height: calc(var(--toc-end, 100%) - var(--toc-bend));
+  border-inline-start: 1px solid var(--toc-rule);
+  pointer-events: none;
 }
 
-.post__toc-panel a[aria-current='location'] {
-  background-color: var(--color-indigo-100);
-  color: var(--color-indigo-800);
+.post__toc-tree::after {
+  height: 100%;
+  border-inline-start-color: var(--toc-ink);
+  clip-path: inset(
+    0 0 calc(100% - var(--toc-current, 0px) + var(--toc-bend)) 0
+  );
+}
+
+.post__toc-tree a {
+  --branch-width: calc(11px + var(--toc-level) * var(--spacing-xs));
+  position: relative;
+  display: block;
+  padding: var(--spacing-3xs) var(--spacing-3xs) var(--spacing-3xs)
+    calc(var(--branch-width) + var(--spacing-3xs));
+  color: var(--color-gray-1100);
+  font-size: var(--text-step-000);
+  line-height: var(--leading-standard);
   text-decoration: none;
-  border-right-color: var(--color-indigo-400);
+  overflow-wrap: anywhere;
 }
 
-.post__toc-fab.is-open .post__toc-panel {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateY(0);
-  transition-delay: var(--toc-panel-enter-delay), var(--toc-panel-enter-delay),
-    0s;
-  transition-duration: var(--toc-panel-enter-duration),
-    var(--toc-panel-enter-duration), 0s;
+.post__toc-tree a::before,
+.post__toc-tree a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 50%;
+  width: var(--branch-width);
+  height: var(--toc-bend);
+  border: solid var(--toc-rule);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: var(--toc-bend);
 }
 
-.post__toc-fab.is-open .post__toc-backdrop {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition-delay: 0s;
+.post__toc-tree a::after {
+  border-color: var(--toc-ink);
+  clip-path: inset(0 100% 0 0);
 }
 
-.post__toc-fab.is-open .post__toc-panel a {
-  opacity: 1;
-  transform: translateY(0);
-  transition-delay: var(--toc-links-enter-delay);
+.post__toc-tree a span::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--branch-width) + 1px);
+  bottom: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--toc-ink);
+  transform: translate(-50%, calc(50% - 0.5px)) scale(0);
 }
 
-@media (min-width: 40rem) {
+.post__toc-tree a:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--color-gray-1400);
+}
+
+.post__toc-tree a[aria-current]::after {
+  clip-path: inset(0);
+}
+
+.post__toc-tree a[aria-current] span::before {
+  transform: translate(-50%, calc(50% - 0.5px)) scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .post__toc-tree::after {
+    transition: clip-path 300ms var(--motion-ease-out);
+  }
+
+  .post__toc-tree a {
+    transition: color 200ms ease;
+  }
+
+  .post__toc-tree a::after {
+    transition: clip-path 140ms ease-out;
+  }
+
+  .post__toc-tree a span::before {
+    transition: transform var(--motion-duration-micro) ease-out;
+  }
+
+  .post__toc-tree a[aria-current]::after {
+    transition: clip-path 220ms var(--motion-ease-out) 160ms;
+  }
+
+  .post__toc-tree a[aria-current] span::before {
+    transition: transform var(--motion-duration-reveal)
+      cubic-bezier(0.34, 1.56, 0.64, 1) 320ms;
+  }
+}
+
+@media (width >= 68rem) {
+  .post.wrapper:has(.post__toc) {
+    max-width: 90rem;
+  }
+
+  .post__row:has(.post__toc) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(13rem, 18vw, 17rem);
+    column-gap: var(--spacing-m);
+  }
+
+  .post__row:has(.post__toc) > .post__content {
+    grid-area: 1 / 1;
+    /* Let margin notes respond to the space left beside the contents. */
+    container-type: inline-size;
+  }
+
+  .post__toc {
+    grid-area: 1 / 2;
+    position: sticky;
+    top: var(--spacing-l);
+    align-self: start;
+    margin: 0;
+  }
+
   .post__toc-panel {
-    inset-inline-start: auto;
-    inline-size: min(24rem, calc(100vw - (var(--spacing-s) * 2)));
+    max-height: calc(100dvh - 2 * var(--spacing-l));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--spacing-3xs);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .post__toc-panel,
-  .post__toc-backdrop,
-  .post__toc-panel a {
-    transition: none;
+@media (width < 68rem) {
+  .post__toc:defined {
+    position: fixed;
+    inset: auto var(--spacing-s)
+      calc(var(--spacing-s) + env(safe-area-inset-bottom)) auto;
+    z-index: 40;
+    margin: 0;
   }
 
-  .post__toc-panel a {
-    opacity: 1;
-    transform: none;
+  .post__toc:defined .post__toc-toggle,
+  .post__toc:defined .post__toc-close {
+    display: block;
+    min-height: 44px;
+    padding-inline: var(--spacing-s);
+    border-radius: var(--radius-md);
+    font-size: var(--text-step-00);
+    cursor: pointer;
+  }
+
+  .post__toc-toggle {
+    position: relative;
+    z-index: 1;
+    background: var(--color-gray-1400);
+    color: var(--color-gray-100);
+    font-family: var(--font-display);
+  }
+
+  .post__toc-close {
+    background: transparent;
+    color: var(--toc-ink);
+  }
+
+  .post__toc:defined .post__toc-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-gray-1400) 36%, transparent);
+  }
+
+  .post__toc:defined .post__toc-panel {
+    position: absolute;
+    inset: auto 0 calc(100% + var(--spacing-2xs)) auto;
+    width: min(23rem, calc(100vw - 2 * var(--spacing-s)));
+    max-height: min(70dvh, 32rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--spacing-xs) var(--spacing-s) var(--spacing-s);
+    border: 1px solid var(--color-gray-700);
+    border-radius: var(--radius-md);
+    background: var(--color-gray-100);
+  }
+
+  .post__toc:defined:not([data-open])
+    :is(.post__toc-panel, .post__toc-backdrop) {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .post__toc-tree a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--text-step-00);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .post__toc:defined :is(.post__toc-panel, .post__toc-backdrop) {
+      transition: opacity var(--motion-duration-ui) ease-out;
+    }
   }
 }

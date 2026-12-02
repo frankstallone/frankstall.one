@@ -1,13 +1,4 @@
-/*
-POST block layout using container queries
-– Sidebar stacks above content by DOM order on narrow viewports
-– At a single container threshold, the row flips so the sidebar sits on the right
-Reference: https://piccalil.li/blog/building-a-breakout-element-with-container-units/
-*/
-
 .post {
-  /* Single container threshold that controls the layout flip */
-  --post-inline-threshold: 52rem;
   --post-content-max-width: 65ch;
   --post-popout-width: clamp(0rem, 5cqi, 4rem);
   /* The outer wrapper owns the page inset, including on narrow screens. */
@@ -81,42 +72,6 @@ Reference: https://piccalil.li/blog/building-a-breakout-element-with-container-u
 .post .post__content > :is(.post__full, .post__breakout, .breakout) {
   grid-column: full;
   width: 100%;
-}
-
-/* Default: stack sidebar above content on narrow viewports */
-.post .post__row {
-  display: flex;
-  flex-direction: column;
-}
-
-/* When stacked (narrow), neutralize sidebar width rules
-   from the generic `.sidebar` layout so items occupy full width */
-.post .post__row.sidebar > :first-child,
-.post .post__row.sidebar > :last-child {
-  flex-basis: auto;
-  flex-grow: 0;
-  min-inline-size: auto;
-}
-
-/* At/above the threshold, flip the row so the sidebar appears on the right.
-   Sidebar remains first in the DOM, so on narrow it stacks above the content. */
-@container (min-width: 52rem) {
-  /* Inline layout: force sidebar to the right */
-  .post .post__row {
-    flex-direction: row-reverse;
-  }
-
-  /* Restore sidebar/content sizing when inline */
-  .post .post__row.sidebar > :first-child {
-    flex-basis: var(--sidebar-target-width, 20rem);
-    flex-grow: 1;
-    min-inline-size: auto;
-  }
-  .post .post__row.sidebar > :last-child {
-    flex-basis: 0;
-    flex-grow: 999;
-    min-inline-size: var(--sidebar-content-min-width, 50%);
-  }
 }
 
 /* Inline marker highlight for emphasized phrases */
