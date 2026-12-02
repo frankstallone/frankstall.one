@@ -9,7 +9,7 @@
   aspect-ratio: 16 / 9;
   margin-block-end: var(--spacing-xl-2xl);
   overflow: clip;
-  color: var(--color-gray-100);
+  color: var(--color-gold-100);
   background: var(--color-gray-1400);
 }
 
@@ -127,6 +127,7 @@
 }
 
 .home-intro h1 {
+  color: var(--color-gold-200);
   font-size: clamp(var(--text-step-3), 4vw, var(--text-step-5));
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-flat);
@@ -136,6 +137,10 @@
 
 .home-intro h1 > .hero-phrase {
   display: block;
+}
+
+.home-intro h1 > .hero-phrase:first-child {
+  color: var(--color-gold-vivid-200);
 }
 
 @media (prefers-reduced-motion: no-preference) {
