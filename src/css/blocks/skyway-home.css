@@ -582,6 +582,13 @@
   margin-block-end: 1.8vw;
 }
 
+/* On short, narrow screens the navigation already sits just below the gates. */
+@media (width >= 62rem) or (height >= 48rem) {
+  .lyon-footer :is(nav, small) {
+    inset-block-end: var(--spacing-xs);
+  }
+}
+
 .lyon-footer small {
   grid-column: 1;
   margin-inline-start: 4.4vw;
