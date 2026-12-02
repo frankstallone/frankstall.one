@@ -15,4 +15,6 @@ The 3D scene generates the masonry, reclining lions, engraved letters, terrain, 
 
 The camera keeps both gates in frame while adding vertical coverage for the full-height footer. Small mouse movements translate the camera, and the signature clips against the projected crest on each rendered frame. Touch and reduced-motion views hold the neutral pose. The fallback posters are stills of this procedural scene. Link targets, icons and the signature remain live HTML and SVG.
 
+The homepage anchor is `/#footer`. Fine dust drifts just above the road and field margins, catching the last light from the west. The monuments occlude grains behind them. The animation pauses offscreen and in background tabs. Reduced motion displays the clear, still scene. [Recording with the camera at rest](qa/road-dust.webm)
+
 [Visual rubric, scores and captures](qa/README.md)

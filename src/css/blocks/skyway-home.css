@@ -540,6 +540,10 @@
   line-height: var(--leading-standard);
 }
 
+.lyon-footer:target {
+  scroll-margin-block: 0;
+}
+
 .lyon-footer .footer-identity,
 .lyon-footer .footer-navigation {
   display: contents;
