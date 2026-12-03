@@ -528,10 +528,10 @@
   position: relative;
   min-block-size: max(100svh, 42.5641vw);
   display: grid;
-  grid-template-columns: 37% minmax(0, 1fr) auto;
+  grid-template: 1fr auto auto / minmax(0, 1fr);
   align-items: end;
-  gap: 0;
-  padding: 0;
+  gap: var(--spacing-s) var(--spacing-l);
+  padding: 0 4.4vw var(--spacing-s);
   isolation: isolate;
   background: var(--color-indigo-1000);
   color: var(--color-orange-200);
@@ -542,11 +542,6 @@
 
 .lyon-footer:target {
   scroll-margin-block: 0;
-}
-
-.lyon-footer .footer-identity,
-.lyon-footer .footer-navigation {
-  display: contents;
 }
 
 .lyon-footer .footer-art {
@@ -575,33 +570,17 @@
   color: var(--color-orange-300);
 }
 
-.lyon-footer small,
-.lyon-footer nav {
+.lyon-footer .footer-navigation,
+.lyon-footer .footer-details {
   position: relative;
-  grid-row: 1;
-  margin-block-end: 1.8vw;
 }
 
-/* On short, narrow screens the navigation already sits just below the gates. */
-@media (width >= 62rem) or (height >= 48rem) {
-  .lyon-footer :is(nav, small) {
-    inset-block-end: var(--spacing-xs);
-  }
+.lyon-footer .footer-navigation {
+  grid-area: 2 / 1;
 }
 
-.lyon-footer small {
-  grid-column: 1;
-  margin-inline-start: 4.4vw;
-  font-size: inherit;
-}
-
-.lyon-footer nav:first-child {
-  grid-column: 2;
-}
-
-.lyon-footer nav:last-child {
-  grid-column: 3;
-  margin-inline-end: 4.4vw;
+.lyon-footer .footer-details {
+  grid-area: 3 / 1;
 }
 
 .lyon-footer h2 {
@@ -609,14 +588,9 @@
   color: inherit;
 }
 
+.lyon-footer .footer-contact,
 .lyon-footer ul {
   margin: var(--spacing-3xs) 0 0;
-}
-
-.lyon-footer nav:first-child ul {
-  display: grid;
-  grid-template-columns: repeat(4, max-content);
-  column-gap: clamp(1rem, 2vw, 2rem);
 }
 
 .lyon-footer li + li {
@@ -650,9 +624,8 @@
   .lyon-footer {
     --lyon-horizon: 0.38;
     min-block-size: max(100svh, 36rem);
-    grid-template: 1fr auto auto / minmax(0, 1fr) auto;
-    gap: var(--spacing-s) var(--spacing-m);
-    padding-block-end: max(var(--spacing-m), env(safe-area-inset-bottom));
+    padding-inline: var(--spacing-s);
+    padding-block-end: max(var(--spacing-s), env(safe-area-inset-bottom));
   }
 
   .lyon-footer .footer-art::after {
@@ -663,68 +636,24 @@
     background: linear-gradient(transparent, rgb(4 8 16 / 65%));
   }
 
-  .lyon-footer small,
-  .lyon-footer nav {
-    margin: 0;
-  }
-
-  .lyon-footer nav:first-child {
-    grid-area: 2 / 1;
-    margin-inline-start: var(--spacing-s);
-  }
-
-  .lyon-footer nav:last-child {
-    grid-area: 2 / 2;
-    align-self: start;
-    margin-inline-end: var(--spacing-s);
-  }
-
-  .lyon-footer nav:first-child ul {
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    column-gap: var(--spacing-m);
-  }
-
   .lyon-footer .footer-social-links {
     gap: 0;
   }
 
-  .lyon-footer nav a {
+  .lyon-footer a {
     display: inline-flex;
     align-items: center;
-    min-block-size: 2.75rem;
+    min-block-size: 2rem;
   }
 
   .lyon-footer .footer-social-links a {
-    inline-size: 2.75rem;
-  }
-
-  .lyon-footer small {
-    grid-area: 3 / 1 / 4 / -1;
-    margin-inline: var(--spacing-s);
+    inline-size: 2rem;
   }
 }
 
 @media (width < 36rem) {
   .lyon-footer {
     --lyon-horizon: 0.36;
-    padding-block-end: max(7svh, var(--spacing-m), env(safe-area-inset-bottom));
-    min-block-size: max(100svh, 42rem);
-    grid-template-rows: 1fr auto auto auto;
-  }
-
-  .lyon-footer nav:first-child,
-  .lyon-footer nav:last-child,
-  .lyon-footer small {
-    grid-column: 1 / -1;
-    margin-inline: var(--spacing-s);
-  }
-
-  .lyon-footer nav:last-child {
-    grid-row: 3;
-  }
-
-  .lyon-footer small {
-    grid-row: 4;
   }
 }
 
