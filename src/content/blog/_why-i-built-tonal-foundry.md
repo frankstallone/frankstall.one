@@ -3,9 +3,13 @@ isDraft: true
 title: 'Why I built Tonal Foundry'
 publishDate: 2026-12-04
 description: 'How Tonal Foundry builds on Prism Color to give color weights a shared meaning while letting each team choose its own palettes and scale names.'
+image: /media/blog/tonal-foundry-swatch-strips.jpg
+imageAlt: 'Three paper swatch strips step from light to dark in blue, brown, and ochre.'
 ---
 
 Where would you put `#FFC107` on a color scale? It’s the amber in Tonal Foundry’s starter palette. You could call it `500` because it’s the color you started with. But if a designer swaps a blue `500` for that amber, can they still read the white label on the button?
+
+<img src="/media/blog/tonal-foundry-swatch-strips.jpg" width="1200" height="630" style="height: auto" alt="Three paper swatch strips step from light to dark in blue, brown, and ochre." />
 
 In [*The universal color palette*](https://uxdesign.cc/the-universal-color-palette-9826deb94f7), Kevin Muldoon proposed tying each weight to a measurable lightness. His tool, [Prism Color](https://github.com/caoimghgin/prismcolor.io), put that idea to work. I built [Tonal Foundry](https://tonal.frankstall.one/) on that foundation. Where my view differs is how much of the palette should be universal. I want `500` to mean something across projects. I also want each team to build its own palettes and name its scales in words it already uses.
 
