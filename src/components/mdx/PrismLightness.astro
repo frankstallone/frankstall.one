@@ -7,6 +7,14 @@ const scales = [
   { name: 'Amber', column: 3 },
 ] as const
 const labeledWeights = new Set(['000', '200', '500', '750', '999'])
+// Same column counts and order as the tonal guide in Tonal Foundry.
+const tonalGroups = [
+  { name: 'Highlights', start: 0, end: 3 },
+  { name: '¼ tones', start: 4, end: 9 },
+  { name: 'Midtones', start: 10, end: 14 },
+  { name: '¾ tones', start: 15, end: 20 },
+  { name: 'Shadows', start: 21, end: 22 },
+]
 
 // An achromatic linear-sRGB color with channels Y, Y, Y has the same
 // relative luminance (and therefore the same D65 L*) as the original.
@@ -26,6 +34,18 @@ function neutralAtSameLightness(hex: string) {
     Grayscale
   </label>
   <div class="ramps">
+    <div class="row">
+      <div class="strip bands">
+        {tonalGroups.map(({ name, start, end }) => (
+          <div class="band" style={{ gridColumn: `${start + 1} / ${end + 2}` }}>
+            <span class="band-label">
+              <span>{name}</span>
+              <span class="band-range">{prismWeights[start][0]}–{prismWeights[end][0]}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
     <div class="row axis" aria-hidden="true">
       <span></span>
       <div class="strip">
@@ -82,9 +102,30 @@ function neutralAtSameLightness(hex: string) {
   @media (forced-colors: active) {
     .control input::before { background: ButtonText; }
   }
-  .ramps { grid-column: 1 / -1; }
+  .ramps { grid-column: 1 / -1; container-type: inline-size; }
   .row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
   .strip { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); }
+  .bands { grid-column: 2; align-items: end; }
+  .band { display: grid; justify-items: center; }
+  .band-label { display: grid; justify-items: center; line-height: 1.4; }
+  .band-range { font-variant-numeric: tabular-nums; }
+  .band::after {
+    content: '';
+    justify-self: stretch;
+    height: 0.4rem;
+    margin: 0.25rem 1px 0;
+    border: solid var(--color-gray-900);
+    border-width: 1px 1px 0;
+  }
+  @container (max-width: 40rem) {
+    .band-label {
+      display: flex;
+      gap: 0.5em;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      white-space: nowrap;
+    }
+  }
   .row + .row { margin-top: 3px; }
   .axis { font-variant-numeric: tabular-nums; line-height: 1.5; }
   .axis .strip > span { display: flex; justify-content: center; }
