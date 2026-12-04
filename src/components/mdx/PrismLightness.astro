@@ -20,7 +20,7 @@ function neutralAtSameLightness(hex: string) {
 }
 ---
 <figure class="comparison" id="prism-lightness">
-  <figcaption>Prism scales by weight</figcaption>
+  <figcaption class="font-mono text-step-00 font-regular">Prism scales by weight</figcaption>
   <label class="control">
     <input type="checkbox" role="switch" />
     Grayscale
@@ -52,10 +52,7 @@ function neutralAtSameLightness(hex: string) {
     align-items: center;
     gap: var(--spacing-xs);
     margin-block: var(--spacing-m);
-    padding: var(--spacing-s);
-    border: 1px solid var(--color-gray-700);
   }
-  .comparison figcaption { margin: 0; font: inherit; font-weight: var(--font-weight-bold); }
   .control, .row { font-family: var(--font-mono); font-size: var(--text-step-000); }
   .control { display: inline-flex; align-items: center; gap: 0.45em; min-height: 2.75rem; cursor: pointer; }
   .control input {
