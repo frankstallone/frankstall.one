@@ -1,0 +1,98 @@
+---
+import { prismWeights } from './prism-weights'
+
+const scales = [
+  { name: 'Blue', column: 1 },
+  { name: 'Brown', column: 2 },
+  { name: 'Amber', column: 3 },
+] as const
+const labeledWeights = new Set(['000', '200', '500', '750', '999'])
+
+// An achromatic linear-sRGB color with channels Y, Y, Y has the same
+// relative luminance (and therefore the same D65 L*) as the original.
+function neutralAtSameLightness(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(start => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return `color(srgb-linear ${y} ${y} ${y})`
+}
+---
+<figure class="comparison" id="prism-lightness">
+  <figcaption>Prism scales by weight</figcaption>
+  <label class="control">
+    <input type="checkbox" role="switch" />
+    Grayscale
+  </label>
+  <div class="ramps">
+    <div class="row axis" aria-hidden="true">
+      <span></span>
+      <div class="strip">
+        {prismWeights.map(([weight]) => <span>{labeledWeights.has(weight) && weight}</span>)}
+      </div>
+    </div>
+    {scales.map(({ name, column }) => (
+      <div class="row">
+        <span class="name">{name}</span>
+        <div class="strip" role="img" aria-label={`${name} scale, 23 weights from light to dark`}>
+          {prismWeights.map(row => (
+            <span class="chip" title={`${name} ${row[0]} · ${row[column]}`}
+              style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></span>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</figure>
+<style>
+  .comparison {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--spacing-xs);
+    margin-block: var(--spacing-m);
+    padding: var(--spacing-s);
+    border: 1px solid var(--color-gray-700);
+  }
+  .comparison figcaption { margin: 0; font: inherit; font-weight: var(--font-weight-bold); }
+  .control, .row { font-family: var(--font-mono); font-size: var(--text-step-000); }
+  .control { display: inline-flex; align-items: center; gap: 0.45em; min-height: 2.75rem; cursor: pointer; }
+  .control input {
+    appearance: none;
+    display: grid;
+    align-items: center;
+    width: 2.25rem;
+    height: 1.25rem;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid currentColor;
+    border-radius: 1rem;
+    color: var(--color-gray-1200);
+    cursor: pointer;
+  }
+  .control input::before {
+    content: '';
+    width: 0.875rem;
+    height: 0.875rem;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  .control input:checked { background: var(--color-gray-1300); color: var(--color-gray-100); }
+  .control input:checked::before { justify-self: end; }
+  .control input:focus-visible { outline: 2px solid var(--color-gray-1300); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .control input::before { background: ButtonText; }
+  }
+  .ramps { grid-column: 1 / -1; }
+  .row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
+  .strip { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); }
+  .row + .row { margin-top: 3px; }
+  .axis { font-variant-numeric: tabular-nums; line-height: 1.5; }
+  .axis .strip > span { display: flex; justify-content: center; }
+  .axis .strip > span:first-child { justify-content: start; }
+  .axis .strip > span:last-child { justify-content: end; }
+  .chip { height: clamp(2rem, 5vw, 3.25rem); background: var(--swatch); }
+  .comparison:has(input:checked) .chip { background: var(--gray); }
+</style>
