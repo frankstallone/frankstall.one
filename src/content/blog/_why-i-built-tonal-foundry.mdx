@@ -10,7 +10,7 @@ imageAlt: 'Three paper swatch strips step from light to dark in blue, brown, and
 import PrismGuideItem from '@components/mdx/PrismGuideItem.astro'
 import PrismLightness from '@components/mdx/PrismLightness.astro'
 
-Where would you put <span className="whitespace-nowrap"><span aria-hidden="true" className="mr-[0.35ch] inline-block size-[1ch] rounded-[32%] supports-[corner-shape:squircle]:rounded-[50%] [corner-shape:squircle] bg-[#FFC107] align-middle" /><code>#FFC107</code></span> on a color scale? It’s the amber in Tonal Foundry’s starter palette. You could call it `500` because it’s the color you started with. But if a designer swaps a blue `500` for that amber, can they still read the white label on the button?
+Where would you put <span className="whitespace-nowrap"><span aria-hidden="true" className="mr-[0.35ch] inline-block size-[1ch] rounded-[32%] supports-[corner-shape:squircle]:rounded-[50%] [corner-shape:squircle] bg-[#FFC107] align-middle" /><code>#FFC107</code></span> on a color scale? Open the Prism palette in Tonal Foundry and you’ll find this color in the scale named `highlight`. You could call it `500` because it’s the color you started with. But if a designer swaps a blue `500` for that amber, can they still read the white label on the button?
 
 <img src="/media/blog/tonal-foundry-swatch-strips.jpg" width="1200" height="630" style="height: auto" alt="Three paper swatch strips step from light to dark in blue, brown, and ochre." />
 
@@ -24,7 +24,7 @@ Tonal Foundry measures our amber at about L\* 81.5 using D65, a standard dayligh
 
 The scales aim for **perceptually uniform lightness**. Going from `250` to `500` should feel like about as much darkening as going from `500` to `750`, whether you start with blue, brown, or amber. That’s hard to judge while the colors are competing for your attention.
 
-Try switching these three Prism scales to grayscale. Explore the swatches to find weight `500` in each row. Three different colors land on almost the same gray. Now look at `200`, where our amber sits. It’s a little lighter than its neighbors because we kept the color we started with.
+The rows below show Prism’s `primary` (blue), `secondary` (brown), and `highlight` (amber) scales. Try switching them to grayscale. Explore the swatches to find weight `500` in each row. Three different colors land on almost the same gray. Now look at `200`, where our amber sits. It’s a little lighter than its neighbors because we kept the color we started with.
 
 <PrismLightness />
 
