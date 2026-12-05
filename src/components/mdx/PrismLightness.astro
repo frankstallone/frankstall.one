@@ -6,7 +6,6 @@ const scales = [
   { name: 'Brown', column: 2 },
   { name: 'Amber', column: 3 },
 ] as const
-const labeledWeights = new Set(['000', '200', '500', '750', '999'])
 // Same column counts and order as the tonal guide in Tonal Foundry.
 const tonalGroups = [
   { name: 'Highlights', start: 0, end: 3 },
@@ -35,25 +34,90 @@ const tonalGroups = [
         ))}
       </div>
     </div>
-    <div class="row axis" aria-hidden="true">
-      <span></span>
-      <div class="strip">
-        {prismWeights.map(([weight]) => <span>{labeledWeights.has(weight) && weight}</span>)}
-      </div>
-    </div>
     {scales.map(({ name, column }) => (
       <div class="row">
         <span class="name">{name}</span>
-        <div class="strip" role="img" aria-label={`${name} scale, 23 weights from light to dark`}>
-          {prismWeights.map(row => (
-            <span class="chip" title={`${name} ${row[0]} · ${row[column]}`}
-              style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></span>
+        <div class="strip" role="group" aria-label={`${name} scale, 23 weights from light to dark`}>
+          {prismWeights.map((row, index) => (
+            <button type="button" class="chip" tabindex={index === 0 ? 0 : -1}
+              aria-label={`${name} ${row[0]} · ${row[column].toUpperCase()}`}
+              style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></button>
           ))}
         </div>
       </div>
     ))}
+    <span id="prism-swatch-tip" class="swatch-tip" role="tooltip" hidden></span>
   </div>
 </figure>
+<script>
+  const ramps = document.querySelector<HTMLElement>('#prism-lightness .ramps')
+  const tip = ramps?.querySelector<HTMLElement>('[role="tooltip"]')
+  if (ramps && tip) {
+    let active: HTMLButtonElement | undefined
+    let timer: ReturnType<typeof setTimeout>
+
+    const hide = () => {
+      clearTimeout(timer)
+      active?.removeAttribute('aria-describedby')
+      active = undefined
+      tip.hidden = true
+    }
+
+    const show = (chip: HTMLButtonElement) => {
+      hide()
+      active = chip
+      tip.textContent = chip.getAttribute('aria-label')
+      tip.hidden = false
+      chip.setAttribute('aria-describedby', tip.id)
+      const bounds = ramps.getBoundingClientRect()
+      const rect = chip.getBoundingClientRect()
+      const center = rect.left - bounds.left + rect.width / 2
+      const left = Math.max(0, Math.min(center - tip.offsetWidth / 2, bounds.width - tip.offsetWidth))
+      tip.style.left = left + 'px'
+      tip.style.top = rect.top - bounds.top - tip.offsetHeight - 6 + 'px'
+      tip.style.setProperty('--arrow-x', center - left + 'px')
+    }
+
+    const deferHide = () => { timer = setTimeout(hide, 100) }
+    tip.addEventListener('pointerenter', () => clearTimeout(timer))
+    tip.addEventListener('pointerleave', deferHide)
+    for (const strip of ramps.querySelectorAll('.strip[role="group"]')) {
+      const chips = Array.from(strip.querySelectorAll<HTMLButtonElement>('.chip'))
+      chips.forEach((chip, index) => {
+        chip.addEventListener('pointerenter', event => {
+          if (event.pointerType !== 'touch') show(chip)
+        })
+        chip.addEventListener('pointerleave', event => {
+          if (event.pointerType !== 'touch') deferHide()
+        })
+        chip.addEventListener('focus', () => {
+          for (const sibling of chips) sibling.tabIndex = sibling === chip ? 0 : -1
+          show(chip)
+        })
+        chip.addEventListener('blur', hide)
+        chip.addEventListener('click', () => show(chip))
+        chip.addEventListener('keydown', event => {
+          const destinations: Record<string, number> = {
+            ArrowLeft: Math.max(0, index - 1), ArrowRight: Math.min(chips.length - 1, index + 1),
+            Home: 0, End: chips.length - 1,
+          }
+          const next = destinations[event.key]
+          if (typeof next === 'number') {
+            event.preventDefault()
+            chips[next].focus()
+          }
+        })
+      })
+    }
+    document.addEventListener('keydown', event => {
+      if (active && event.key === 'Escape') hide()
+    })
+    document.addEventListener('pointerdown', event => {
+      if (active && event.target !== active && event.target !== tip) hide()
+    })
+    window.addEventListener('resize', hide)
+  }
+</script>
 <style>
   .comparison {
     display: grid;
@@ -91,7 +155,7 @@ const tonalGroups = [
   @media (forced-colors: active) {
     .control input::before { background: ButtonText; }
   }
-  .ramps { grid-column: 1 / -1; container-type: inline-size; }
+  .ramps { position: relative; grid-column: 1 / -1; container-type: inline-size; }
   .row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
   .strip { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); }
   .bands { grid-column: 2; align-items: end; }
@@ -116,10 +180,35 @@ const tonalGroups = [
     }
   }
   .row + .row { margin-top: 3px; }
-  .axis { font-variant-numeric: tabular-nums; line-height: 1.5; }
-  .axis .strip > span { display: flex; justify-content: center; }
-  .axis .strip > span:first-child { justify-content: start; }
-  .axis .strip > span:last-child { justify-content: end; }
-  .chip { height: clamp(2rem, 5vw, 3.25rem); background: var(--swatch); }
+  .chip {
+    appearance: none;
+    min-width: 0;
+    height: clamp(2rem, 5vw, 3.25rem);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--swatch);
+  }
+  .chip:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  .swatch-tip {
+    position: absolute;
+    z-index: 2;
+    padding: 0.35em 0.65em;
+    border-radius: 0.35rem;
+    background: var(--color-gray-1300);
+    color: var(--color-gray-100);
+    font: var(--text-step-000) / 1.4 var(--font-mono);
+    white-space: nowrap;
+  }
+  .swatch-tip::after {
+    content: '';
+    position: absolute;
+    left: var(--arrow-x);
+    bottom: -3px;
+    width: 6px;
+    height: 6px;
+    background: inherit;
+    transform: translateX(-50%) rotate(45deg);
+  }
   .comparison:has(input:checked) .chip { background: var(--gray); }
 </style>
