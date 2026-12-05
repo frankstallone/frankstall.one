@@ -26,3 +26,14 @@ export const prismWeights = [
   ['950', '#001226', '#161008', '#181000'],
   ['999', '#000000', '#000000', '#000000'],
 ] as const
+
+// An achromatic linear-sRGB color with channels Y, Y, Y has the same
+// relative luminance (and therefore the same D65 L*) as the original.
+export function neutralAtSameLightness(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(start => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return `color(srgb-linear ${y} ${y} ${y})`
+}
