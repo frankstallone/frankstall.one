@@ -2,9 +2,9 @@
 import { neutralAtSameLightness, prismWeights } from './prism-weights'
 
 const scales = [
-  { name: 'Blue', column: 1 },
-  { name: 'Brown', column: 2 },
-  { name: 'Amber', column: 3 },
+  { name: 'primary', column: 1 },
+  { name: 'secondary', column: 2 },
+  { name: 'highlight', column: 3 },
 ] as const
 // Same column counts and order as the tonal guide in Tonal Foundry.
 const tonalGroups = [
@@ -40,7 +40,7 @@ const tonalGroups = [
         <div class="strip" role="group" aria-label={`${name} scale, 23 weights from light to dark`}>
           {prismWeights.map((row, index) => (
             <button type="button" class="chip" tabindex={index === 0 ? 0 : -1}
-              aria-label={`${name} ${row[0]} · ${row[column].toUpperCase()}`}
+              aria-label={`${name}-${row[0]} · ${row[column].toUpperCase()}`}
               style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></button>
           ))}
         </div>
@@ -156,7 +156,7 @@ const tonalGroups = [
     .control input::before { background: ButtonText; }
   }
   .ramps { position: relative; grid-column: 1 / -1; container-type: inline-size; }
-  .row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
+  .row { display: grid; grid-template-columns: 9ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
   .strip { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); }
   .bands { grid-column: 2; align-items: end; }
   .band { display: grid; justify-items: center; }
