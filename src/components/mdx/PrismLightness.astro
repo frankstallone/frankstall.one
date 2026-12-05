@@ -180,8 +180,10 @@ const tonalGroups = [
     }
   }
   .row + .row { margin-top: 3px; }
+  .row:has(> .bands) + .row { margin-top: var(--spacing-xs); }
   .chip {
     appearance: none;
+    cursor: pointer;
     min-width: 0;
     height: clamp(2rem, 5vw, 3.25rem);
     padding: 0;
