@@ -2,7 +2,8 @@
 // Each deposited mark keeps its position in the sky while its gas curls and
 // cools. The leading edge follows the center of the corresponding rear tire.
 export const tireFireShader = `
-  uniform sampler2D fuelMap;
+  uniform sampler2D fuelMap, photo;
+  uniform float aspect;
   uniform vec2 starts[2], directions[2], lengths, lit, widths;
   uniform float age, strength;
   varying vec2 p;
@@ -26,7 +27,7 @@ export const tireFireShader = `
     float along = clamp(d / lengths[i], 0., 1.);
     float breadth = min(mix(widths.x,widths.y,along), max(2.*pixel,litLength*.22));
     float crossTrack = dot(delta,vec2(-heading.y,heading.x))*side;
-    if (d < -pixel || d > litLength + pixel || abs(crossTrack) > 2.65*breadth) return vec4(0.);
+    if (d < -pixel || d > litLength + pixel || abs(crossTrack) > 8.*breadth) return vec4(0.);
 
     // The far end was laid down first. Pockets of fuel stay fixed while
     // their flames billow, contract toward each track, then burn out.
@@ -36,7 +37,18 @@ export const tireFireShader = `
     float remaining = 1.-smoothstep(1.72,2.78,burnAge);
     breadth *= mix(1.,.53,cooling);
     float across = crossTrack / breadth;
-    if (remaining <= 0. || abs(across) > 2.65) return vec4(0.);
+    if (remaining <= 0.) return vec4(0.);
+
+    // The broad spill picks out folds in the cloud plate. Bound it separately
+    // so these pixels skip the atlas and turbulence work inside the plume.
+    vec3 sky = texture2D(photo, vec2(p.x/aspect,1.-p.y)).rgb;
+    float cloud = smoothstep(.006,.12,dot(sky,vec3(.21,.72,.07)));
+    float spill = exp(-across*across*.048)*(.006+.56*cloud*cloud)*(.65+.6*pocket);
+    spill *= (1.-smoothstep(6.,8.,abs(across))) * (1.-cooling) * remaining * strength;
+    float spillReach = min(litLength*.45,3.*breadth);
+    spill *= smoothstep(-pixel,spillReach+pixel,min(d,litLength-d));
+    vec4 cloudLight = vec4(vec3(1.,.49,.18)*spill,spill);
+    if (abs(across) > 4.5) return cloudLight;
 
     // Project the moving gas onto the static fuel bed. The inner side of
     // each rail glows white at the base, with isolated tongues outside it.
@@ -51,10 +63,14 @@ export const tireFireShader = `
     float flow = noise(stream);
     float swirl = noise(stream*2.6+flow);
     float curl = (flow-.5)*.20 + (swirl-.5)*.10;
-    float lift = across + curl*(.20+max(across,0.)*.68);
+    // Keep the fuel bed fixed. Transport larger eddies through the tips.
+    float eddy = noise(vec2(u*34.+side*51.+age*.55, across*1.2-age*3.1));
+    float roll = noise(vec2(log(1.+11.*depth)*24.+side*7.-age*1.5,across*.85-age*2.3));
+    float base = (roll-.5)*.58;
+    float lift = (across-base) / mix(.43,1.76,eddy) + curl*(.28+abs(across)*1.2);
     float altitude = (i == 0 ? .12 : .10) + lift*.18;
     float v = clamp((altitude+.115)/.62,.008,.992);
-    float atlasU = u + (flow-.5)*(.002 + max(lift,0.)*.016);
+    float atlasU = u + (flow-.5)*(.012 + abs(lift)*.036);
     float row = i == 0 ? 2. : 1.;
     vec3 fuel = texture2D(fuelMap,vec2(1.-abs(mod(atlasU,2.)-1.),(row+v)/3.)).rgb;
     float coverage = fuel.r*smoothstep(-1.45,-.98,lift)*(1.-smoothstep(1.68,2.16,lift));
@@ -71,9 +87,13 @@ export const tireFireShader = `
       if (center < 0. || center > litLength) continue;
       float cellWidth = (1.+11.*center)/(11.*9.5);
       float span = min(breadth*(2.8+2.6*seed),1.3*cellWidth);
-      vec2 uv = vec2(.50+(d-center)/span,(across+.17)/(1.18+.96*seed));
-      uv.x += ((flow-.5)*.25 - .88 - .26*seed)*uv.y;
-      uv.y *= 1.+.08*sin(6.*age+key*11.);
+      // Each pocket sheds a tongue on its own clock. Fade it before
+      // the next cycle so wrapping the phase never pops a visible tip.
+      float phase = fract(age*(.86+.68*seed)+seed*8.71);
+      float envelope = smoothstep(0.,.24,phase)*(1.-smoothstep(.57,1.,phase));
+      float rise = phase*phase*(1.1+seed);
+      vec2 uv = vec2(.50+(d-center)/span,(across+.18-rise)/(1.55+1.25*seed));
+      uv.x += ((eddy-.5)*.65 - .44 - .24*seed)*uv.y + .24*sin(phase*5.+key)*uv.y*uv.y;
       if (min(uv.x,uv.y) <= 0. || max(uv.x,uv.y) >= 1.) continue;
       float tile = floor(hash(vec2(key,side*17.))*4.);
       if (seed < .5) uv.x = 1.-uv.x;
@@ -83,7 +103,7 @@ export const tireFireShader = `
       float edge = smoothstep(0.,.15,uv.x)*(1.-smoothstep(.87,1.,uv.x));
       edge *= smoothstep(0.,.15,uv.y)*(1.-smoothstep(.90,1.,uv.y));
       edge *= 1.-smoothstep(1.65,2.30,abs(pocketIndex-key-.5));
-      float weight = plume.r*edge*smoothstep(nearMark*.80,nearMark*1.24,travel)*.68;
+      float weight = plume.r*edge*smoothstep(nearMark*.48,nearMark*.96,travel)*envelope;
       vec3 plumeHeat = vec3(1.,.15+.94*plume.g,.09+.78*plume.b);
       heat = mix(heat,max(heat,plumeHeat),weight);
       coverage = weight+coverage*(1.-weight);
@@ -97,11 +117,22 @@ export const tireFireShader = `
     float end = 1.-smoothstep(tip-pixel, tip+pixel, d);
     float hot = 1.-cooling;
     coverage *= mix(smoothstep(.17,.67,heat.g),1.,hot);
+    // Gaps open between individual hot pockets as their fuel runs out.
+    float ash = noise(vec2(pocketIndex*1.7 + across*.5, side*3.+across*2.2));
+    float ember = .65*ash + .35*swirl;
+    coverage *= 1.-smoothstep(ember*.91+.04,ember*.91+.56,cooling+.18*abs(lift-base));
+    heat *= .76+.24*smoothstep(.16,.70,roll+fuel.g*.3);
+    // Patches run dry along the deposited track. Shear their boundaries
+    // across the rail so the last strands taper to different lengths.
+    float fuelPocket = noise(vec2(pocketIndex*2.15 + side*23. + lift*.67,side*13.));
+    float dry = smoothstep(1.12,2.28,age + .22*(1.-along));
+    coverage *= smoothstep(dry*.89-.22,dry*.89+.09,fuelPocket + .18*(eddy-.5));
     float alpha = coverage * remaining * end * tail * strength;
     heat += vec3(.02,.035,.065)*smoothstep(.28,.96,heat.g);
     vec3 color = mix(vec3(.95,.30,.065)*(.50+.50*fuel.r),min(vec3(1.),heat),hot);
-    float halo = exp(-abs(across-.13)*1.70)*(.22+.17*flow)*hot*remaining*end*tail*strength;
-    return vec4(color*alpha + vec3(1.,.41,.11)*halo*(1.-alpha), alpha+halo*(1.-alpha));
+    float halo = exp(-abs(across-.13)*1.70)*(.18+.14*flow)*hot*remaining*end*tail*strength;
+    vec4 flame = vec4(color*alpha + vec3(1.,.41,.11)*halo*(1.-alpha), alpha+halo*(1.-alpha));
+    return flame + cloudLight*(1.-flame.a);
   }
 
   void main() {

@@ -69,6 +69,7 @@ export function createSkywayJump(
   const fire = {
     aspect: { value: aspect },
     fuelMap: { value: fuelMap },
+    photo: { value: photo },
     age: clock,
     starts: { value: starts },
     directions: { value: trackDirections },
@@ -168,8 +169,8 @@ export function createSkywayJump(
               ),
             )
           }
-          min.addScalar(-margin * 2.7)
-          max.addScalar(margin * 2.7)
+          min.addScalar(-margin * 8.1)
+          max.addScalar(margin * 8.1)
           min.set(Math.max(0, min.x), Math.max(0, min.y))
           max.set(Math.min(aspect, max.x), Math.min(1, max.y))
           fire.strength.value = MathUtils.smoothstep(
