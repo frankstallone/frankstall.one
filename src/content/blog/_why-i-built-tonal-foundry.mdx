@@ -22,6 +22,8 @@ Where would you put <span className="whitespace-nowrap"><span aria-hidden="true"
 
 Click **Create palette** and you get one editable scale. I usually name my scales after colors, so I’d call this one `amber`. I can save that palette alongside Prism and come back to either one from the dashboard.
 
+Kevin proposed ten scale names based on intent, and Prism Color lets you rename them. Say you’re building a transit app and riders know a service as the Amber Line. I’d call the scale `amber-line`. It’s a cool name. The engineer building the route picker knows what it’s for. On another project, that same amber might highlight a search match. There I’d call it `highlight`.
+
 ## Where the amber lands
 
 CIELAB gives us a measure called L\*, which describes how light a color appears relative to a reference white. Black is 0. White is 100. The weights run in the other direction, so darker colors get heavier numbers. Weight `250` aims for L\* 75, `500` for L\* 50, and `750` for L\* 25.
@@ -74,10 +76,10 @@ Both `500`s got me close enough to predict the contrast, but 4.5:1 is the [WCAG 
 
 Each preset shows which weights that system uses and what it calls them. Switch the preview to Material Design 3 and our `200` amber is labeled `80`. In Adobe Spectrum, it’s `400`. In all three previews, the color is `#FFC107`.
 
-## Who gets to name the scales?
+## A palette I can reason about across modes
 
-Kevin proposed ten scale names based on intent, including `primary`, `positive`, and `highlight`. Prism Color lets you rename them. For me, the question is what name the people working on the product would recognize.
+After decades of working with color palettes, the part I’ve struggled with is what happens after the swatches look good together. I still have to make that route picker work in light mode, dark mode, and high contrast mode. That’s why I built Tonal Foundry around Kevin’s idea of giving each weight a predictable lightness.
 
-Say you’re building a transit app and riders know a service as the Amber Line. I’d call the scale `amber-line`. It’s a cool name. When the designer working on the map and the engineer building the route picker see `amber-line-200`, they both know where that color belongs. Another team might use the same hex to highlight a search match. For them, `highlight` makes sense.
+Take the route name. On a light background I’d try `amber-line-750` for the text. On a dark background I’d try `amber-line-200`. That’s the original amber from the top of this article, and now it’s the lettering. For a high contrast version, I might use white text on black and keep the amber in the route marker.
 
-This swatch can be `highlight-200` in Prism, `amber-200` in a palette I make, or `amber-line-200` on a transit map. When I see `amber-line-200` in the route picker, I know which service it belongs to and why I’d reach for dark text.
+This is why I think the color science is worth learning. I can ask an agent to build those three versions and show me the contrast for each pair. Then I can select the Amber Line and see what happens when the row changes color. If the name gets hard to read, I can give the agent something specific to try. “Keep the route marker amber. Move the label one weight lighter on that dark selected row, and check it against the new background.”
