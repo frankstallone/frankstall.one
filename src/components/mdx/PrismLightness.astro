@@ -40,6 +40,7 @@ const tonalGroups = [
         <div class="strip" role="group" aria-label={`${name} scale, 23 weights from light to dark`}>
           {prismWeights.map((row, index) => (
             <button type="button" class="chip" tabindex={index === 0 ? 0 : -1}
+              data-tooltip={`${row[0]} · ${row[column].toUpperCase()}`}
               aria-label={`${name}-${row[0]} · ${row[column].toUpperCase()}`}
               style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></button>
           ))}
@@ -66,7 +67,7 @@ const tonalGroups = [
     const show = (chip: HTMLButtonElement) => {
       hide()
       active = chip
-      tip.textContent = chip.getAttribute('aria-label')
+      tip.textContent = chip.dataset.tooltip ?? ''
       tip.hidden = false
       chip.setAttribute('aria-describedby', tip.id)
       const bounds = ramps.getBoundingClientRect()

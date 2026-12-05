@@ -2,11 +2,13 @@
 isDraft: true
 title: 'Why I built Tonal Foundry'
 publishDate: 2026-12-04
-description: 'How Tonal Foundry builds on Prism Color to give color weights a shared meaning while letting each team choose its own palettes and scale names.'
+description: 'How I use Tonal Foundry’s five tonal groups to choose backgrounds and text, estimate contrast, and build a palette for each project.'
 image: /media/blog/tonal-foundry-swatch-strips.jpg
 imageAlt: 'Three paper swatch strips step from light to dark in blue, brown, and ochre.'
 ---
 
+import AmberWeightRuler from '@components/mdx/amber-weight-ruler.astro'
+import LabelBackgroundStudy from '@components/mdx/label-background-study.astro'
 import PrismGuideItem from '@components/mdx/PrismGuideItem.astro'
 import PrismLightness from '@components/mdx/PrismLightness.astro'
 
@@ -14,9 +16,11 @@ Where would you put <span className="whitespace-nowrap"><span aria-hidden="true"
 
 <img src="/media/blog/tonal-foundry-swatch-strips.jpg" width="1200" height="630" style="height: auto" alt="Three paper swatch strips step from light to dark in blue, brown, and ochre." />
 
-[Tonal Foundry](https://tonal.frankstall.one/) is my take on Kevin Muldoon’s [Prism Color](https://github.com/caoimghgin/prismcolor.io). In [*The universal color palette*](https://uxdesign.cc/the-universal-color-palette-9826deb94f7), Kevin makes a case for tying each weight to a measurable lightness. I wanted to keep that. If I switch from one project to another, I still want `500` to tell me something about the color.
+[Tonal Foundry](https://tonal.frankstall.one/) is my take on Kevin Muldoon’s [Prism Color](https://github.com/caoimghgin/prismcolor.io). In [*The universal color palette*](https://uxdesign.cc/the-universal-color-palette-9826deb94f7), Kevin ties each weight to a measurable lightness and groups the weights by tone. I think that’s brilliant.
 
-Where I’ve put my own spin on it is the experience of working with those palettes. Open Tonal Foundry and Prism is there to explore. Click **Create palette** and you get one editable scale. I usually name my scales after colors, so I’d call this one `amber`. I can save that palette alongside Prism and come back to either one from the dashboard.
+“Start with a highlight for the page background and try a quarter tone for the divider.” I can give that direction to an AI agent. Even if I hand them a different project’s palette tomorrow, they’ll know which swatches to try and roughly how much the divider will stand out.
+
+Click **Create palette** and you get one editable scale. I usually name my scales after colors, so I’d call this one `amber`. I can save that palette alongside Prism and come back to either one from the dashboard.
 
 ## Where the amber lands
 
@@ -24,18 +28,20 @@ CIELAB gives us a measure called L\*, which describes how light a color appears 
 
 Tonal Foundry measures our amber at about L\* 81.5 using D65, a standard daylight reference. The nearest target is 80, so the amber lands at `200`. You keep the exact brand color. To fill in the ramp, Tonal Foundry blends between your key colors in OKLCH by default, then picks the swatch closest to each lightness target.
 
+<AmberWeightRuler />
+
 The scales aim for **perceptually uniform lightness**. Going from `250` to `500` should feel like about as much darkening as going from `500` to `750`, whether you start with blue, brown, or amber. That’s hard to judge while the colors are competing for your attention.
 
-The rows below show Prism’s `primary` (blue), `secondary` (brown), and `highlight` (amber) scales. Try switching them to grayscale. Explore the swatches to find weight `500` in each row. Three different colors land on almost the same gray. Now find `highlight-200`, the amber we started with. It’s a little lighter than its neighbors because we kept the color we started with.
+The rows below show Prism’s `primary` (blue), `secondary` (brown), and `highlight` (amber) scales. Switch to grayscale and look down the `500` column. All three swatches turn almost the same gray. A white label will have about the same contrast on any of them.
 
 <PrismLightness />
 
 <ul role="list" className="pl-0">
   <PrismGuideItem weight="050">
-    **Highlights `000–075`.** Start here for a light page background.
+    **Highlights `000–075`.** Start here for a light page background, or for text on a dark one.
   </PrismGuideItem>
   <PrismGuideItem weight="200">
-    **Quarter tones `100–350`.** Try these for borders and dividers. Weight `250` sits about a quarter of the way from white to black in perceptual lightness. That puts `highlight-200` in the quarter tones. The scale name tells you its role in Prism. The weight tells you its tonal group.
+    **Quarter tones `100–350`.** Try these for borders and dividers. Weight `250` sits about a quarter of the way from white to black in perceptual lightness. For a button filled with our `200` amber, I’d try a dark label first.
   </PrismGuideItem>
   <PrismGuideItem weight="500">
     **Midtones `400–600`.** Try a button fill here, then check the label against it.
@@ -44,24 +50,34 @@ The rows below show Prism’s `primary` (blue), `secondary` (brown), and `highli
     **Three-quarter tones `650–900`.** Look here for heading and body text on a light surface.
   </PrismGuideItem>
   <PrismGuideItem weight="950">
-    **Shadows `950–999`.** These are the deepest darks. Try one for text on a highlight, or as the page background in dark mode.
+    **Shadows `950–999`.** Try one for text on a highlight, or as the page background in dark mode.
   </PrismGuideItem>
 </ul>
 
-That narrows a choice of 23 swatches to a handful worth trying. For a divider, I’d start with the quarter tones, put two of them against the actual page background, and see which one gives the sections enough separation.
+For a divider, I’d put two quarter tones against the actual page background and see which one gives the sections enough separation.
 
-And the button? White text on that amber has a WCAG contrast ratio of 1.63 to 1. Black text comes in at 12.88 to 1. The weight gives me a clue that I’ll want dark text. Measuring the pair gives me the answer.
+<LabelBackgroundStudy />
+
+Back to the button. Keep the label white. On blue `500`, its contrast ratio is 4.47:1. Swap in the original amber `200` and it drops to 1.63:1. Switch to amber `500` and it comes back to 4.51:1.
+
+Both `500`s got me close enough to predict the contrast, but 4.5:1 is the [WCAG AA minimum for normal text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The blue falls just short. For that white label, I’d try blue `550` next. If the button has to be the original brand amber, I can keep the `200` fill and use black text. That pair measures 12.88:1.
 
 ## What the Universal preset does
 
-Kevin’s original *Univers* scale had 22 weights, from highlights through shadows. Prism Color and Tonal Foundry use 23, with `075` as an extra step near the light end. Select **Universal** and you’ll see all 23, from `000` to `999`.
+<RailDigression
+  class="post__rail-digression--right"
+  label="Digression 01"
+  note="Really, 000 and 999 make the most sense on a neutral scale. Even on the amber scale, they’re pure white and pure black."
+>
+  Kevin’s original *Univers* scale had 22 weights, from highlights through shadows. Prism Color and Tonal Foundry use 23, with `075` as an extra step near the light end. Select **Universal** and you’ll see all 23, from `000` to `999`.
+</RailDigression>
 
-Switch the preview to Material Design 3 and our `200` amber is labeled `80`. In Adobe Spectrum, it’s `400`. In all three previews, the color is `#FFC107`. Each preset shows which weights that system uses and what it calls them. I can start with the whole ramp, try two adjacent highlights on the surfaces I’m designing, and decide whether I need both.
+Each preset shows which weights that system uses and what it calls them. Switch the preview to Material Design 3 and our `200` amber is labeled `80`. In Adobe Spectrum, it’s `400`. In all three previews, the color is `#FFC107`.
 
 ## Who gets to name the scales?
 
 Kevin proposed ten scale names based on intent, including `primary`, `positive`, and `highlight`. Prism Color lets you rename them. For me, the question is what name the people working on the product would recognize.
 
-Say you’re building a transit app and riders know a service as the Amber Line. I’d call the scale `amber-line`. It’s a cool name, and it’s what people call the route. When the designer working on the map and the engineer building the route picker see `amber-line-200`, they both know where that color belongs. Another team might use the same hex to highlight a search match. For them, `highlight` makes sense.
+Say you’re building a transit app and riders know a service as the Amber Line. I’d call the scale `amber-line`. It’s a cool name. When the designer working on the map and the engineer building the route picker see `amber-line-200`, they both know where that color belongs. Another team might use the same hex to highlight a search match. For them, `highlight` makes sense.
 
-When you make a palette in Tonal Foundry, give each scale a name your team would actually use. This swatch can be `highlight-200` in Prism, `amber-200` in a palette I make, or `amber-line-200` on a transit map. You can tell how light it is in all three.
+This swatch can be `highlight-200` in Prism, `amber-200` in a palette I make, or `amber-line-200` on a transit map. When I see `amber-line-200` in the route picker, I know which service it belongs to and why I’d reach for dark text.

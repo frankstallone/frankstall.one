@@ -195,3 +195,31 @@
     min-inline-size: 0;
   }
 }
+
+@container (min-width: 52rem) {
+  .post .post__content > .post__rail-digression--right {
+    display: contents;
+  }
+
+  .post .post__rail-digression--right .post__rail-digression-source {
+    grid-column: content;
+    margin-block-start: inherit;
+  }
+
+  .post .post__rail-digression--right .post__rail-digression-note {
+    grid-column: content-end / full-end;
+    grid-row: span 2;
+    align-self: start;
+    position: static;
+    inline-size: auto;
+    max-inline-size: clamp(7rem, 10cqi, 9rem);
+    margin-block-start: inherit;
+    margin-inline-start: var(--spacing-xs);
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .post .post__content > .post__rail-digression--right + figure {
+    grid-column: popout-start / content-end;
+  }
+}
