@@ -12,6 +12,9 @@
 
 ## Task references
 
+- When drafting a blog post or updating the homepage newspaper, use the
+  [blog and newspaper skill](.agents/skills/blog-newspaper/SKILL.md) to plan
+  the lead story, choose pullouts, and preview the draft locally.
 - When changing styles, tokens, or the CSS pipeline, read
   [styling guidance](docs/agents/styling.md) for canonical variables, generated
   utilities, and reset constraints.
