@@ -1,6 +1,8 @@
+import { contrastReading } from './contrast-reading'
+
 // Prism starter palette, in primary, secondary, highlight order. These are the
 // sRGB hex exports from Tonal Foundry’s buildScale with the original seed keys.
-// Source: frankstallone/f4-tonal-foundry @ 64e1212, src/lib/palettes.ts.
+// Source: frankstallone/f4-tonal-foundry @ 1c85c22, src/lib/palettes.ts.
 export const prismWeights = [
   ['000', '#ffffff', '#ffffff', '#ffffff'],
   ['025', '#f4f9fd', '#f9f8f7', '#fff7e6'],
@@ -28,11 +30,26 @@ export const prismWeights = [
 ] as const
 
 export function relativeLuminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map(start => {
+  const [r, g, b] = [1, 3, 5].map((start) => {
     const channel = parseInt(hex.slice(start, start + 2), 16) / 255
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4
   })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+// Measure the actual sRGB export used by the article, including its rounding.
+export function swatchMetrics(hex: string) {
+  const y = relativeLuminance(hex)
+  // D65 L* has a linear segment near black.
+  const lightness =
+    y > (6 / 29) ** 3 ? 116 * Math.cbrt(y) - 16 : (29 / 3) ** 3 * y
+  return {
+    lightness: lightness.toFixed(2),
+    onWhite: contrastReading(1.05 / (y + 0.05)).value + ':1',
+    onBlack: contrastReading((y + 0.05) / 0.05).value + ':1',
+  }
 }
 
 // An achromatic linear-sRGB color with channels Y, Y, Y has the same

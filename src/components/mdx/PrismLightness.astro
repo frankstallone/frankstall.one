@@ -1,5 +1,12 @@
 ---
-import { neutralAtSameLightness, prismWeights } from './prism-weights'
+import ToneGauge from '@assets/blog/tone-gauge.svg'
+import { Check, ChevronLeft, ChevronRight, Copy } from 'lucide-react'
+import {
+  neutralAtSameLightness,
+  prismWeights,
+  swatchMetrics,
+} from './prism-weights'
+import './tonal-study.css'
 
 const scales = [
   { name: 'primary', column: 1 },
@@ -14,185 +21,483 @@ const tonalGroups = [
   { name: '¾ tones', start: 15, end: 20 },
   { name: 'Shadows', start: 21, end: 22 },
 ]
+const initialWeight = '500'
+const initialHex = prismWeights
+  .find(([weight]) => weight === initialWeight)![1]
+  .toUpperCase()
+const initial = swatchMetrics(initialHex)
 ---
-<figure class="comparison" id="prism-lightness">
-  <figcaption class="font-mono text-step-00 font-regular">Prism scales by weight</figcaption>
-  <label class="control">
-    <input type="checkbox" role="switch" />
-    Grayscale
-  </label>
-  <div class="ramps">
-    <div class="row">
+
+<figure class="tonal-study comparison" id="prism-lightness">
+  <figcaption class="toolbar">
+    <a
+      href="https://tonal.frankstall.one/dashboard"
+      class="brand"
+      aria-label="Tonal Foundry dashboard"
+    >
+      <ToneGauge aria-hidden="true" />
+      <span>Tonal Foundry</span>
+    </a>
+    <span class="slash" aria-hidden="true">/</span>
+    <span class="palette"
+      >Prism<span class="visually-hidden"> scales by weight</span></span
+    >
+    <button
+      type="button"
+      class="categories"
+      aria-pressed="true"
+      aria-controls="prism-bands"
+      aria-label="Tonal categories"
+    >
+      <span class="full">Tonal categories</span><span class="compact"
+        >Tones</span
+      >
+    </button>
+    <label class="control">
+      <input type="checkbox" role="switch" />
+      Grayscale
+    </label>
+  </figcaption>
+  <div class="ramps study-canvas">
+    <div class="row" id="prism-bands">
       <div class="strip bands">
-        {tonalGroups.map(({ name, start, end }) => (
-          <div class="band" style={{ gridColumn: `${start + 1} / ${end + 2}` }}>
-            <span class="band-label">
-              <span>{name}</span>
-              <span class="band-range">{prismWeights[start][0]}–{prismWeights[end][0]}</span>
-            </span>
-          </div>
-        ))}
+        {
+          tonalGroups.map(({ name, start, end }) => (
+            <div
+              class="band"
+              style={{ gridColumn: `${start + 1} / ${end + 2}` }}
+            >
+              <span class="band-label">
+                <span>{name}</span>
+                <span class="band-range">
+                  {prismWeights[start][0]}–{prismWeights[end][0]}
+                </span>
+              </span>
+            </div>
+          ))
+        }
       </div>
     </div>
-    {scales.map(({ name, column }) => (
-      <div class="row">
-        <span class="name">{name}</span>
-        <div class="strip" role="group" aria-label={`${name} scale, 23 weights from light to dark`}>
-          {prismWeights.map((row, index) => (
-            <button type="button" class="chip" tabindex={index === 0 ? 0 : -1}
-              data-tooltip={`${row[0]} · ${row[column].toUpperCase()}`}
-              aria-label={`${name}-${row[0]} · ${row[column].toUpperCase()}`}
-              style={{ '--swatch': row[column], '--gray': neutralAtSameLightness(row[column]) }}></button>
-          ))}
+    {
+      scales.map(({ name, column }) => (
+        <div class="row">
+          <span class="name">{name}</span>
+          <div
+            class="strip"
+            role="group"
+            data-scale={name}
+            aria-label={`${name} scale, 23 weights from light to dark`}
+          >
+            {prismWeights.map((row) => (
+              <button
+                type="button"
+                class="chip"
+                tabindex={row[0] === initialWeight ? 0 : -1}
+                aria-pressed={column === 1 && row[0] === initialWeight}
+                data-weight={row[0]}
+                data-hex={row[column].toUpperCase()}
+                aria-label={`${name}-${row[0]} · ${row[column].toUpperCase()}`}
+                style={{
+                  '--swatch': row[column],
+                  '--gray': neutralAtSameLightness(row[column]),
+                }}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-    ))}
+      ))
+    }
     <span id="prism-swatch-tip" class="swatch-tip" role="tooltip" hidden></span>
   </div>
+  <div class="inspector" role="group" aria-label="Swatch details">
+    <div class="selection">
+      <span
+        class="sample"
+        style={{
+          '--swatch': initialHex,
+          '--gray': neutralAtSameLightness(initialHex),
+        }}></span>
+      <div>
+        <strong class="selected-name">primary {initialWeight}</strong>
+        <button type="button" class="copy" title="Copy sRGB hex">
+          <span class="visually-hidden">Copy</span>
+          <span>sRGB</span>
+          <span class="hex">{initialHex}</span>
+          <Copy aria-hidden="true" className="copy-icon" size={14} />
+          <Check aria-hidden="true" className="check-icon" size={14} />
+        </button>
+      </div>
+    </div>
+    <div class="steps">
+      <button type="button" aria-label="Lighter weight"
+        ><ChevronLeft size={18} aria-hidden="true" /></button
+      >
+      <button type="button" aria-label="Darker weight"
+        ><ChevronRight size={18} aria-hidden="true" /></button
+      >
+    </div>
+    <dl class="metrics">
+      <div>
+        <dt>CIE L* (D65)</dt><dd class="lightness">{initial.lightness}</dd>
+      </div>
+      <div>
+        <dt><span>Contrast </span>on white</dt><dd class="white">
+          {initial.onWhite}
+        </dd>
+      </div>
+      <div>
+        <dt><span>Contrast </span>on black</dt><dd class="black">
+          {initial.onBlack}
+        </dd>
+      </div>
+    </dl>
+    <span class="visually-hidden" role="status"></span>
+  </div>
 </figure>
+
 <script>
-  const ramps = document.querySelector<HTMLElement>('#prism-lightness .ramps')
-  const tip = ramps?.querySelector<HTMLElement>('[role="tooltip"]')
-  if (ramps && tip) {
-    let active: HTMLButtonElement | undefined
-    let timer: ReturnType<typeof setTimeout>
+  import { neutralAtSameLightness, swatchMetrics } from './prism-weights'
 
-    const hide = () => {
-      clearTimeout(timer)
-      active?.removeAttribute('aria-describedby')
-      active = undefined
-      tip.hidden = true
+  const figure = document.querySelector<HTMLElement>('#prism-lightness')!
+  const guide = figure.querySelector<HTMLButtonElement>('.categories')!
+  const bands = figure.querySelector<HTMLElement>('#prism-bands')!
+  guide.addEventListener('click', () => {
+    bands.hidden = !bands.hidden
+    guide.setAttribute('aria-pressed', String(!bands.hidden))
+  })
+
+  const inspector = figure.querySelector<HTMLElement>('.inspector')!
+  const sample = inspector.querySelector<HTMLElement>('.sample')!
+  const copy = inspector.querySelector<HTMLButtonElement>('.copy')!
+  const hexLabel = copy.querySelector<HTMLElement>('.hex')!
+  const status = inspector.querySelector<HTMLElement>('[role="status"]')!
+  const [lighter, darker] =
+    inspector.querySelectorAll<HTMLButtonElement>('.steps button')
+  let selected = figure.querySelector<HTMLButtonElement>(
+    '.chip[aria-pressed="true"]',
+  )!
+  let feedback: ReturnType<typeof setTimeout>
+
+  copy.addEventListener('click', async () => {
+    const hex = hexLabel.textContent!
+    try {
+      await navigator.clipboard.writeText(hex)
+      if (hexLabel.textContent !== hex) return
+      status.textContent = `Copied ${hex}`
+      copy.dataset.copied = 'true'
+      clearTimeout(feedback)
+      feedback = setTimeout(() => {
+        delete copy.dataset.copied
+        status.textContent = ''
+      }, 1600)
+    } catch {
+      window.prompt('Copy sRGB hex', hex)
     }
+  })
 
-    const show = (chip: HTMLButtonElement) => {
-      hide()
-      active = chip
-      tip.textContent = chip.dataset.tooltip ?? ''
-      tip.hidden = false
-      chip.setAttribute('aria-describedby', tip.id)
-      const bounds = ramps.getBoundingClientRect()
-      const rect = chip.getBoundingClientRect()
-      const center = rect.left - bounds.left + rect.width / 2
-      const left = Math.max(0, Math.min(center - tip.offsetWidth / 2, bounds.width - tip.offsetWidth))
-      tip.style.left = left + 'px'
-      tip.style.top = rect.top - bounds.top - tip.offsetHeight - 6 + 'px'
-      tip.style.setProperty('--arrow-x', center - left + 'px')
+  function inspect(chip: HTMLButtonElement) {
+    if (chip === selected) return
+    selected.setAttribute('aria-pressed', 'false')
+    selected = chip
+    selected.setAttribute('aria-pressed', 'true')
+    // Tab between scales at the weight the reader is comparing.
+    for (const row of rows) {
+      const current = row.find((cell) => cell.tabIndex === 0)!
+      const next = row.find(
+        (cell) => cell.dataset.weight === chip.dataset.weight,
+      )!
+      current.tabIndex = -1
+      next.tabIndex = 0
     }
+    const hex = chip.dataset.hex!
+    const name = chip.parentElement!.dataset.scale + ' ' + chip.dataset.weight
+    const metrics = swatchMetrics(hex)
+    sample.style.setProperty('--swatch', hex)
+    sample.style.setProperty('--gray', neutralAtSameLightness(hex))
+    inspector.querySelector('.selected-name')!.textContent = name
+    hexLabel.textContent = hex
+    inspector.querySelector('.lightness')!.textContent = metrics.lightness
+    inspector.querySelector('.white')!.textContent = metrics.onWhite
+    inspector.querySelector('.black')!.textContent = metrics.onBlack
+    lighter.disabled = !chip.previousElementSibling
+    darker.disabled = !chip.nextElementSibling
+    clearTimeout(feedback)
+    delete copy.dataset.copied
+    status.textContent = `${name}, L* ${metrics.lightness}, ${metrics.onWhite} on white, ${metrics.onBlack} on black`
+  }
 
-    const deferHide = () => { timer = setTimeout(hide, 100) }
-    tip.addEventListener('pointerenter', () => clearTimeout(timer))
-    tip.addEventListener('pointerleave', deferHide)
-    for (const strip of ramps.querySelectorAll('.strip[role="group"]')) {
-      const chips = Array.from(strip.querySelectorAll<HTMLButtonElement>('.chip'))
-      chips.forEach((chip, index) => {
-        chip.addEventListener('pointerenter', event => {
-          if (event.pointerType !== 'touch') show(chip)
-        })
-        chip.addEventListener('pointerleave', event => {
-          if (event.pointerType !== 'touch') deferHide()
-        })
-        chip.addEventListener('focus', () => {
-          for (const sibling of chips) sibling.tabIndex = sibling === chip ? 0 : -1
-          show(chip)
-        })
-        chip.addEventListener('blur', hide)
-        chip.addEventListener('click', () => show(chip))
-        chip.addEventListener('keydown', event => {
-          const destinations: Record<string, number> = {
-            ArrowLeft: Math.max(0, index - 1), ArrowRight: Math.min(chips.length - 1, index + 1),
-            Home: 0, End: chips.length - 1,
-          }
-          const next = destinations[event.key]
-          if (typeof next === 'number') {
-            event.preventDefault()
-            chips[next].focus()
-          }
-        })
+  lighter.addEventListener('click', () => {
+    if (selected.previousElementSibling instanceof HTMLButtonElement)
+      inspect(selected.previousElementSibling)
+  })
+  darker.addEventListener('click', () => {
+    if (selected.nextElementSibling instanceof HTMLButtonElement)
+      inspect(selected.nextElementSibling)
+  })
+
+  const ramps = figure.querySelector<HTMLElement>('.ramps')!
+  const tip = ramps.querySelector<HTMLElement>('[role="tooltip"]')!
+  let active: HTMLButtonElement | undefined
+  let timer: ReturnType<typeof setTimeout>
+
+  const hide = () => {
+    clearTimeout(timer)
+    active?.removeAttribute('aria-describedby')
+    active = undefined
+    tip.hidden = true
+  }
+
+  const show = (chip: HTMLButtonElement) => {
+    hide()
+    active = chip
+    tip.textContent = `${chip.dataset.weight} · ${chip.dataset.hex}`
+    tip.hidden = false
+    chip.setAttribute('aria-describedby', tip.id)
+    const bounds = ramps.getBoundingClientRect()
+    const rect = chip.getBoundingClientRect()
+    const center = rect.left - bounds.left + rect.width / 2
+    const left = Math.max(
+      0,
+      Math.min(center - tip.offsetWidth / 2, bounds.width - tip.offsetWidth),
+    )
+    tip.style.left = left + 'px'
+    tip.style.top = rect.top - bounds.top - tip.offsetHeight - 6 + 'px'
+    tip.style.setProperty('--arrow-x', center - left + 'px')
+  }
+
+  const deferHide = () => {
+    timer = setTimeout(hide, 100)
+  }
+  tip.addEventListener('pointerenter', () => clearTimeout(timer))
+  tip.addEventListener('pointerleave', deferHide)
+  const rows = Array.from(ramps.querySelectorAll('[data-scale]'), (strip) =>
+    Array.from(strip.querySelectorAll<HTMLButtonElement>('.chip')),
+  )
+  rows.forEach((chips, row) => {
+    chips.forEach((chip, index) => {
+      chip.addEventListener('pointerenter', (event) => {
+        if (event.pointerType !== 'touch') show(chip)
       })
-    }
-    document.addEventListener('keydown', event => {
-      if (active && event.key === 'Escape') hide()
+      chip.addEventListener('pointerleave', (event) => {
+        if (event.pointerType !== 'touch') deferHide()
+      })
+      chip.addEventListener('focus', () => {
+        inspect(chip)
+        show(chip)
+      })
+      chip.addEventListener('blur', hide)
+      chip.addEventListener('click', () => {
+        inspect(chip)
+        show(chip)
+      })
+      chip.addEventListener('keydown', (event) => {
+        const destinations: Record<string, HTMLButtonElement | undefined> = {
+          ArrowLeft: chips[index - 1],
+          ArrowRight: chips[index + 1],
+          ArrowUp: rows[row - 1]?.[index],
+          ArrowDown: rows[row + 1]?.[index],
+          Home: chips[0],
+          End: chips.at(-1),
+        }
+        if (Object.hasOwn(destinations, event.key)) {
+          event.preventDefault()
+          destinations[event.key]?.focus()
+        }
+      })
     })
-    document.addEventListener('pointerdown', event => {
-      if (active && event.target !== active && event.target !== tip) hide()
-    })
-    window.addEventListener('resize', hide)
-  }
+  })
+  document.addEventListener('keydown', (event) => {
+    if (active && event.key === 'Escape') hide()
+  })
+  document.addEventListener('pointerdown', (event) => {
+    if (active && event.target !== active && event.target !== tip) hide()
+  })
+  window.addEventListener('resize', hide)
 </script>
+
 <style>
-  .comparison {
-    display: grid;
-    grid-template-columns: 1fr auto;
+  .toolbar,
+  .brand,
+  .control,
+  .inspector,
+  .selection,
+  .copy,
+  .metrics {
+    display: flex;
     align-items: center;
-    gap: var(--spacing-xs);
-    margin-block: var(--spacing-m);
   }
-  .control, .row { font-family: var(--font-mono); font-size: var(--text-step-000); }
-  .control { display: inline-flex; align-items: center; gap: 0.45em; min-height: 2.75rem; cursor: pointer; }
+  .toolbar,
+  .inspector,
+  .ramps {
+    padding-inline: var(--spacing-xs);
+  }
+  .toolbar {
+    min-height: 3.75rem;
+    gap: var(--spacing-xs);
+    margin: 0;
+  }
+  .brand {
+    gap: 0.45em;
+    min-height: 2.75rem;
+    font-size: var(--text-step-0);
+    font-weight: 650;
+    letter-spacing: -0.05em;
+    text-decoration: none;
+  }
+  .brand :global(svg) {
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+  }
+  .brand:hover {
+    color: var(--color-study-accent);
+  }
+  .slash {
+    font-size: var(--text-step-00);
+    color: var(--color-gray-1000);
+  }
+  .palette,
+  .selected-name {
+    font-size: var(--text-step-00);
+    letter-spacing: -0.025em;
+    font-weight: 550;
+  }
+  .palette {
+    margin-inline-end: auto;
+  }
+  .categories {
+    padding: 0.6em 0.75em;
+    border-radius: 0.4rem;
+  }
+  .categories:hover,
+  .steps button:hover {
+    background: var(--color-gray-400);
+  }
+  .categories[aria-pressed='true'] {
+    background: var(--color-blue-vivid-100);
+    color: var(--color-study-accent);
+  }
+  .compact,
+  .steps {
+    display: none;
+  }
+  .control {
+    gap: 0.5em;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
   .control input {
     appearance: none;
     display: grid;
     align-items: center;
     width: 2.25rem;
     height: 1.25rem;
-    box-sizing: border-box;
     margin: 0;
     padding: 2px;
-    border: 1px solid currentColor;
+    border: 1px solid var(--color-gray-1000);
     border-radius: 1rem;
-    color: var(--color-gray-1200);
+    background: var(--color-gray-600);
     cursor: pointer;
   }
   .control input::before {
     content: '';
     width: 0.875rem;
     height: 0.875rem;
-    background: currentColor;
+    background: var(--color-white);
+    box-shadow: 0 1px 2px color-mix(in srgb, currentColor 35%, transparent);
     border-radius: 50%;
   }
-  .control input:checked { background: var(--color-gray-1300); color: var(--color-gray-100); }
-  .control input:checked::before { justify-self: end; }
-  .control input:focus-visible { outline: 2px solid var(--color-gray-1300); outline-offset: 2px; }
-  @media (forced-colors: active) {
-    .control input::before { background: ButtonText; }
+  .control input:checked {
+    background: var(--color-study-accent);
+    border-color: transparent;
   }
-  .ramps { position: relative; grid-column: 1 / -1; container-type: inline-size; }
-  .row { display: grid; grid-template-columns: 9ch minmax(0, 1fr); align-items: center; gap: var(--spacing-2xs); }
-  .strip { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); }
-  .bands { grid-column: 2; align-items: end; }
-  .band { display: grid; justify-items: center; }
-  .band-label { display: grid; justify-items: center; line-height: 1.4; }
-  .band-range { font-variant-numeric: tabular-nums; }
+  .control input:checked::before {
+    justify-self: end;
+  }
+  .ramps {
+    position: relative;
+    padding-block: var(--spacing-xs) var(--spacing-s);
+  }
+  .row:not([hidden]) {
+    display: grid;
+    grid-template-columns: 6em minmax(0, 1fr);
+    align-items: center;
+    gap: var(--spacing-2xs);
+  }
+  .row + .row {
+    margin-top: var(--spacing-2xs);
+  }
+  #prism-bands:not([hidden]) + .row {
+    margin-top: var(--spacing-xs);
+  }
+  #prism-bands[hidden] + .row {
+    margin-top: 0;
+  }
+  .name,
+  .selected-name {
+    text-transform: capitalize;
+  }
+  .row:has([aria-pressed='true']) .name {
+    color: var(--color-study-accent);
+    font-weight: var(--font-weight-semibold);
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(23, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .bands {
+    grid-column: 2;
+    align-items: end;
+  }
+  .band,
+  .band-label {
+    display: grid;
+    justify-items: center;
+  }
+  .band-label {
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+  .band-range {
+    font: var(--text-step-000) / 1.45 var(--font-mono);
+    color: var(--color-study-muted);
+  }
   .band::after {
     content: '';
     justify-self: stretch;
     height: 0.4rem;
-    margin: 0.25rem 1px 0;
+    margin-top: 0.4rem;
     border: solid var(--color-gray-900);
     border-width: 1px 1px 0;
   }
-  @container (max-width: 40rem) {
-    .band-label {
-      display: flex;
-      gap: 0.5em;
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      white-space: nowrap;
-    }
-  }
-  .row + .row { margin-top: 3px; }
-  .row:has(> .bands) + .row { margin-top: var(--spacing-xs); }
-  .chip {
-    appearance: none;
-    cursor: pointer;
-    min-width: 0;
-    height: clamp(2rem, 5vw, 3.25rem);
-    padding: 0;
-    border: 0;
-    border-radius: 0;
+  .chip,
+  .sample {
     background: var(--swatch);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--color-gray-1400) 8%, transparent);
   }
-  .chip:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  .chip {
+    min-width: 0;
+    height: clamp(2.75rem, 6.25cqi, 3.25rem);
+    border-radius: 0.3rem;
+  }
+  .chip:hover {
+    outline: 1px solid var(--color-study-muted);
+    outline-offset: 1px;
+  }
+  .chip[aria-pressed='true'] {
+    outline: 2px solid var(--color-study-accent);
+    outline-offset: 0;
+    box-shadow: inset 0 0 0 1.5px var(--color-white);
+  }
+  .chip:focus-visible {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 1px;
+  }
+  .comparison:has(input:checked) :is(.chip, .sample) {
+    background: var(--gray);
+  }
   .swatch-tip {
     position: absolute;
     z-index: 2;
@@ -213,5 +518,159 @@ const tonalGroups = [
     background: inherit;
     transform: translateX(-50%) rotate(45deg);
   }
-  .comparison:has(input:checked) .chip { background: var(--gray); }
+  .inspector {
+    gap: var(--spacing-s-m);
+    padding-block: var(--spacing-2xs);
+  }
+  .selection {
+    gap: var(--spacing-2xs);
+    width: 12.5rem;
+  }
+  .sample {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.4rem;
+  }
+  .copy {
+    white-space: nowrap;
+    gap: 0.4em;
+    min-height: 1.5rem;
+    color: var(--color-study-muted);
+  }
+  .copy:hover {
+    color: var(--color-study-accent);
+  }
+  .copy :global(svg) {
+    width: 1em;
+    height: 1em;
+  }
+  .copy:not([data-copied]) :global(.check-icon),
+  .copy[data-copied] :global(.copy-icon) {
+    display: none;
+  }
+  .copy[data-copied] {
+    color: var(--color-mint-vivid-800);
+  }
+  .hex,
+  dd {
+    font-family: var(--font-mono);
+  }
+  .metrics {
+    flex: 1;
+    justify-content: space-between;
+  }
+  dt {
+    color: var(--color-study-muted);
+  }
+  dt::first-letter {
+    text-transform: uppercase;
+  }
+  dd {
+    font-size: var(--text-step-00);
+    font-weight: var(--font-weight-regular);
+  }
+  @container (max-width: 43rem) {
+    .band-label {
+      display: flex;
+      gap: 0.5em;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+    .strip {
+      gap: 2px;
+    }
+    .chip {
+      border-radius: 0.2rem;
+    }
+    .metrics dt span {
+      display: none;
+    }
+  }
+  @container (max-width: 36rem) {
+    .toolbar,
+    .inspector,
+    .ramps {
+      padding-inline: var(--spacing-2xs);
+    }
+    .toolbar {
+      gap: var(--spacing-2xs);
+    }
+    .brand span,
+    .full {
+      display: none;
+    }
+    .compact {
+      display: inline;
+    }
+    .inspector {
+      flex-wrap: wrap;
+      gap: var(--spacing-2xs);
+      justify-content: space-between;
+    }
+    .selection {
+      width: auto;
+    }
+    .steps {
+      display: flex;
+    }
+    .steps button {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.4rem;
+    }
+    .steps :global(svg) {
+      height: 1.125rem;
+    }
+    .steps button:disabled {
+      color: var(--color-gray-800);
+      cursor: default;
+    }
+    .metrics {
+      flex-basis: 100%;
+    }
+    .row:not([hidden]) {
+      grid-template-columns: 5.25em minmax(0, 1fr);
+      gap: 0.4em;
+    }
+  }
+  @container (max-width: 27rem) {
+    .strip {
+      gap: 1px;
+    }
+    .chip {
+      border-radius: 2px;
+    }
+    .chip[aria-pressed='true'] {
+      position: relative;
+      box-shadow: inset 0 0 0 1px var(--color-white);
+    }
+  }
+  @container (max-width: 19rem) {
+    .toolbar {
+      gap: 0.45em;
+    }
+    .slash {
+      display: none;
+    }
+    .categories {
+      padding-inline: 0.5em;
+    }
+  }
+  @media (forced-colors: active) {
+    .chip,
+    .sample {
+      forced-color-adjust: none;
+    }
+    .chip[aria-pressed='true'] {
+      outline-color: Highlight;
+    }
+    .control input::before {
+      background: ButtonText;
+    }
+    .categories[aria-pressed='true'] {
+      outline: 1px solid Highlight;
+    }
+  }
 </style>

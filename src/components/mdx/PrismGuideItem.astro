@@ -34,7 +34,7 @@ const amber = swatch[3]
   @supports (corner-shape: squircle) {
     .guide-item::before { border-radius: 50%; }
   }
-  :global(#prism-lightness:has(input:checked) + ul) .guide-item::before {
+  :global(#prism-lightness:has(input:checked) ~ ul) .guide-item::before {
     background: var(--gray);
   }
   @media (forced-colors: active) {
