@@ -8,15 +8,55 @@
   font-size: var(--text-step-00);
 }
 
-.site-wordmark {
+.site-mark {
   display: inline-flex;
   align-items: center;
+  min-inline-size: 44px;
   min-block-size: 44px;
 }
 
-.site-wordmark-image {
-  inline-size: 9rem;
-  block-size: auto;
+.site-mark svg {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-mark path {
+    animation: write-ll 1120ms 200ms backwards;
+  }
+}
+
+/* Change pen speed at the top and bottom of each loop, then lift. */
+@keyframes write-ll {
+  from {
+    stroke-dasharray: 100 110;
+    opacity: 0;
+    stroke-dashoffset: 100;
+    animation-timing-function: cubic-bezier(0.28, 0.055, 0.605, 0.86);
+  }
+  2% {
+    opacity: 1;
+  }
+  27.232% {
+    stroke-dashoffset: 75.6;
+    animation-timing-function: cubic-bezier(0.4, 0.13, 0.64, 0.795);
+  }
+  53.036% {
+    stroke-dashoffset: 50.4;
+    animation-timing-function: cubic-bezier(0.32, 0.175, 0.615, 0.86);
+  }
+  76.25% {
+    stroke-dashoffset: 26.9;
+    animation-timing-function: cubic-bezier(0.37, 0.115, 0.636, 0.734);
+  }
+  94.464% {
+    stroke-dashoffset: 5.7;
+    animation-timing-function: cubic-bezier(0.32, 0.262, 0.68, 0.92);
+  }
+  to {
+    stroke-dasharray: 100 110;
+    stroke-dashoffset: 0;
+  }
 }
 
 .site-navigation {

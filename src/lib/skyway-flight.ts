@@ -26,7 +26,8 @@ import {
 import { createDeloreanBody } from './skyway-delorean-body'
 import { createDeloreanHardware } from './skyway-delorean-hardware'
 import { createDeloreanPose } from './skyway-delorean-pose'
-import { exitSeconds, sampleFlight } from './skyway-lanes'
+import { crossingSeconds, exitSeconds, sampleFlight } from './skyway-lanes'
+import { afterPaint } from './scene-frame'
 
 function skyReflections(renderer: WebGLRenderer, plate: HTMLImageElement) {
   // The camera sees one direction of the sky. Mirror its cloud banks around
@@ -53,8 +54,10 @@ function skyReflections(renderer: WebGLRenderer, plate: HTMLImageElement) {
   // Broad areas of open sky give the brushed panels a moving highlight
   // against the darker reflected clouds and roofs.
   for (const [x, y, w, h, color] of [
-    [125, 89, 100, 25, 'rgba(213,228,255,0.76)'],
-    [352, 125, 74, 12, 'rgba(255,212,168,0.78)'],
+    [125, 89, 100, 25, 'rgba(213,228,255,0.88)'],
+    [352, 125, 74, 12, 'rgba(255,212,168,0.95)'],
+    [289, 170, 61, 13, 'rgba(255,167,82,0.88)'],
+    [98, 196, 38, 33, 'rgba(104,164,225,0.68)'],
   ] as const) {
     ctx.save()
     ctx.translate(x, y)
@@ -84,8 +87,8 @@ function headlampGlare() {
   const ctx = canvas.getContext('2d')!
   const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
   glow.addColorStop(0, 'rgba(255,255,247,.97)')
-  glow.addColorStop(0.09, 'rgba(255,243,202,.78)')
-  glow.addColorStop(0.24, 'rgba(255,195,116,.21)')
+  glow.addColorStop(0.11, 'rgba(255,243,202,.94)')
+  glow.addColorStop(0.26, 'rgba(255,195,116,.30)')
   glow.addColorStop(0.56, 'rgba(242,173,89,.05)')
   glow.addColorStop(1, 'rgba(242,173,89,0)')
   ctx.fillStyle = glow
@@ -140,7 +143,7 @@ function chargeBow() {
   return bow
 }
 
-export function createSkywayFlight(
+export async function createSkywayFlight(
   renderer: WebGLRenderer,
   plate: HTMLImageElement,
   portrait: boolean,
@@ -151,19 +154,26 @@ export function createSkywayFlight(
   const car = new Group()
   car.name = 'DeLorean'
   const hardware = createDeloreanHardware()
+  await afterPaint()
   car.add(createDeloreanBody(), hardware.group)
-  const reflection = skyReflections(renderer, plate)
+  await afterPaint()
+  let reflection = skyReflections(renderer, plate)
   scene.environment = reflection.texture
-  scene.environmentIntensity = 3.2
+  scene.environmentIntensity = 3.7
   scene.fog = new FogExp2(0x64758d, 0.005)
   const skylight = new HemisphereLight(0xd3e4ff, 0x98939e, 1.1)
-  const sunset = new DirectionalLight(0xffdcba, 2.1)
-  sunset.position.set(-5, 3, 4)
-  const rim = new DirectionalLight(0xaac9ff, 2.0)
-  rim.position.set(3, 4, -5)
-  const underglow = new DirectionalLight(0x75a5ff, 0)
-  underglow.position.set(1, -3, 2)
-  scene.add(car, skylight, sunset, rim, underglow)
+  const sunset = new DirectionalLight(0xffce9a, 3.3)
+  sunset.position.set(5, 1.4, 4)
+  const rim = new DirectionalLight(0xb6d8ff, 3.2)
+  rim.position.set(-3, 4, -5)
+  // Place the last amber beacon in the floor's reflection at the crossing.
+  // It stays in world space so the highlight races along the moving panels.
+  const pass = sampleFlight(portrait, crossingSeconds)
+  const floor = new Vector3(0, -1, 0).applyQuaternion(pass.rotation)
+  const reflected = pass.position.clone().normalize().reflect(floor)
+  const beacon = new PointLight(0xffa350, 24, 7)
+  beacon.position.copy(pass.position).addScaledVector(reflected, 2.8)
+  scene.add(car, skylight, sunset, rim, beacon)
   const bow = chargeBow()
   car.add(bow)
   const frontCharge = new PointLight(0x92c6ff, 0, 3)
@@ -173,16 +183,19 @@ export function createSkywayFlight(
   car.add(frontCharge, rearCharge)
 
   const glow = headlampGlare()
+  // This halo forms in the lens. The reflector and bulb stay depth-tested,
+  // but the bumper must not slice a triangle out of the light spill.
   const lampMaterial = new SpriteMaterial({
     map: glow,
     transparent: true,
     blending: AdditiveBlending,
+    depthTest: false,
     depthWrite: false,
   })
   for (const x of [-0.653, 0.653]) {
     const lamp = new Sprite(lampMaterial)
-    lamp.position.set(x, 0.493, 2.086)
-    lamp.scale.set(0.78, 0.47, 1)
+    lamp.position.set(x, 0.493, 2.13)
+    lamp.scale.set(1.48, 0.9, 1)
     car.add(lamp)
   }
   const toCamera = new Vector3()
@@ -193,9 +206,14 @@ export function createSkywayFlight(
     scene,
     camera: pose.camera,
     nose,
+    restoreReflections() {
+      reflection.dispose()
+      reflection = skyReflections(renderer, plate)
+      scene.environment = reflection.texture
+    },
     update(seconds: number) {
       car.visible = seconds >= 0 && seconds < exitSeconds
-      if (!car.visible) return
+      if (!car.visible) return 0
       const sample = sampleFlight(portrait, seconds)
       pose.update(car, sample)
       // Project the real bumper into the sky pass to light the clouds ahead of it.
@@ -203,19 +221,20 @@ export function createSkywayFlight(
       nose.set((forward.x + 1) * 0.5, (1 - forward.y) * 0.5)
       hardware.update(sample.charge, seconds)
       const energy = sample.charge ** 2
+      // The roof catches open sky on the first bank, before the electrical arc.
+      rim.intensity =
+        3.2 + 4.8 * (1 - MathUtils.smoothstep(seconds, 0.55, 1.04))
       bow.visible = energy > 0.015
       bow.material.uniforms.energy.value = energy
       bow.material.uniforms.time.value = seconds
-      underglow.intensity = 0.95 * energy
-      frontCharge.intensity = energy * (3.0 + 0.19 * Math.sin(seconds * 31))
-      rearCharge.intensity = energy * (2.4 + 0.14 * Math.sin(seconds * 37))
+      frontCharge.intensity = energy * (5.2 + 0.51 * Math.sin(seconds * 31))
+      rearCharge.intensity = energy * (3.7 + 0.38 * Math.sin(seconds * 37))
       toCamera.copy(pose.camera.position).sub(car.position).normalize()
       forward.set(0, 0, 1).applyQuaternion(car.quaternion)
-      lampMaterial.opacity = MathUtils.smoothstep(
-        forward.dot(toCamera),
-        0.18,
-        0.94,
-      )
+      lampMaterial.opacity =
+        (1.8 - 0.72 * energy) *
+        MathUtils.smoothstep(forward.dot(toCamera), 0.08, 0.86)
+      return energy
     },
     dispose() {
       const geometries = new Set<BufferGeometry>()

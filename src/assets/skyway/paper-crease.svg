@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 32" preserveAspectRatio="none">
+  <defs>
+    <path id="fold" d="M0 14 Q24 17 56 16 T148 17 T222 18 T274 17 T345 15 T405 15 T460 13 T517 14 T586 13 T644 14 T722 15 L768 17" />
+    <filter id="soft" x="-5%" y="-300%" width="110%" height="700%">
+      <feGaussianBlur stdDeviation="3.2" />
+    </filter>
+  </defs>
+  <g fill="none">
+    <use href="#fold" y="4" stroke="#644835" stroke-width="8" opacity=".22" filter="url(#soft)" />
+    <use href="#fold" y="1" stroke="#765c4c" stroke-width="2" opacity=".16" />
+    <use href="#fold" y="-1" stroke="#fff9eb" stroke-width="2" opacity=".49" />
+  </g>
+</svg>

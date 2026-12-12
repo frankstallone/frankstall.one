@@ -53,16 +53,25 @@ function blueHour(grain: Texture) {
     // narrow apricot band. Azimuth shifts both the exposure and the band hue.
     float west = gaussian((azimuth + .245)*1.83);
     float h = max(altitude, 0.);
-    vec3 upper = mix(vec3(5.,67.,123.), vec3(90.,140.,195.), west);
-    vec3 middle = mix(vec3(30.,94.,151.),vec3(147.,171.,207.),west);
-    vec3 haze = mix(vec3(54.,96.,139.),vec3(194.,189.,204.),west);
-    vec3 rose = mix(vec3(65.,83.,110.),vec3(219.,192.,185.),west);
-    vec3 ember = mix(vec3(74.,82.,106.),vec3(241.,169.,137.),west);
+    vec3 upper = mix(vec3(4.,28.,57.), vec3(22.,65.,108.), west);
+    vec3 middle = mix(vec3(18.,55.,98.),vec3(103.,134.,179.),west);
+    vec3 haze = mix(vec3(41.,74.,113.),vec3(175.,177.,201.),west);
+    vec3 rose = mix(vec3(57.,74.,103.),vec3(231.,199.,184.),west);
+    vec3 ember = mix(vec3(71.,78.,97.),vec3(254.,169.,129.),west);
     vec3 rgb = mix(ember,rose,smoothstep(.001,.041,h));
     rgb = mix(rgb,haze,smoothstep(.027,.079,h));
     rgb = mix(rgb,middle,smoothstep(.068,.144,h));
     rgb = mix(rgb,upper,smoothstep(.127,.256,h));
-    rgb = mix(rgb,upper*vec3(.62,.73,.83),smoothstep(.25,.58,h));
+    rgb = mix(rgb,vec3(3.,13.,34.),smoothstep(.22,.53,h));
+    // The first stars are fixed to the sky. Keep the faintest just above a
+    // pixel wide, including at a phone's wider vertical angle of view.
+    vec2 cell = vec2(azimuth, altitude) * 31.;
+    vec3 seed = fract(vec3(floor(cell).xyx)*vec3(.1031,.1030,.0973));
+    seed += dot(seed, seed.yzx+33.33);
+    vec3 star = fract((seed.xxy+seed.yzz)*seed.zyx);
+    vec2 offset = (fract(cell)-.18-.64*star.xy) / fwidth(cell);
+    float point = exp(-dot(offset,offset)*2.1);
+    rgb += vec3(137.,155.,182.) * point * smoothstep(.85,.995,star.z) * smoothstep(.096,.31,h);
     // Thin, discontinuous layers of purple cirrus over the setting light.
     vec2 sky = vec2(azimuth, altitude);
     // The cirrus bank follows a shallow layer of moving air: thin tails
@@ -235,7 +244,7 @@ function farmGround(grain: Texture) {
     // Light gravel spread between the gate piers contrasts with the darker
     // native soil on either side. The road narrows into compacted earth.
     float apronLight = gaussian((distanceM-15.5)/5.7);
-    dirt += vec3(8.,10.,14.) * apronLight * (.56+.73*mottling);
+    dirt += vec3(15.,17.,23.) * apronLight * (.56+.73*mottling);
     dirt *= mix(1.,.76,smoothstep(17.,28.,distanceM));
     dirt += vec3(2.,1.5,.2)*smoothstep(16.,35.,distanceM);
     float thinCrown = abs(p.x + meander - .36*sin(p.y*.126) + .34*(drift-.5));
@@ -262,6 +271,13 @@ function farmGround(grain: Texture) {
     soil += vec3(13.,9.,5.) * stubble * (.75+.85*(mottling-.38));
     soil += vec3(6.,5.,3.) * stubble * smoothstep(.47,.66,gravel*.64+rows*.36);
     vec3 rgb = mix(dirt, soil, smoothstep(-.34,.6,shoulder));
+    // A low band of light rakes across the fields through the gate. Ridged
+    // gravel reflects the cool sky between the two dark wheel marks.
+    float grazing = gaussian((distanceM - 35.)/24.) * gaussian((p.x + 3.)/12.);
+    float vergeLight = .53 + .71*mottling + .42*(rows-.5);
+    rgb += vec3(33.,21.,15.) * grazing * vergeLight * (1.-.5*rut);
+    rgb += vec3(12.,15.,20.) * (1.-rut) * gaussian(p.x/2.1) * smoothstep(5.,18.,distanceM);
+    rgb += vec3(13.,12.,15.) * smoothstep(32.,100.,distanceM);
     // Contact shade where stone blocks screen out the sky.
     vec2 q = vec2(abs(p.x+.17)-5.22, p.y-13.5);
     rgb *= mix(.57,1.,smoothstep(.2,2.8,length(q*vec2(.7,1.))));
@@ -284,11 +300,13 @@ export function addLandscape(scene: Scene) {
     farmGround(grain),
   )
   addFarmDetails(scene)
-  scene.add(new HemisphereLight(0xb6c9e6, 0x423940, 0.6))
-  const lastLight = new DirectionalLight(0xffbf91, 0.4)
-  lastLight.position.set(-0.16, 0.025, -1)
+  scene.add(new HemisphereLight(0xb7cffd, 0x53465a, 0.85))
+  const lastLight = new DirectionalLight(0xffbb82, 1.75)
+  lastLight.position.set(-0.31, 0.13, -1)
   scene.add(lastLight)
-  const westernSky = new DirectionalLight(0xe2c0c7, 0.23)
-  westernSky.position.set(-1, 0.2, 0.05)
-  scene.add(westernSky)
+  const westernSky = new DirectionalLight(0xffc6a5, 0.68)
+  westernSky.position.set(-1, 0.25, 0.09)
+  const skyFill = new DirectionalLight(0xabcaff, 0.48)
+  skyFill.position.set(0.47, 0.81, 1)
+  scene.add(westernSky, skyFill)
 }

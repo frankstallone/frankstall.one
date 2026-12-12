@@ -5,7 +5,6 @@
 <style is:global>
   @media (prefers-reduced-motion: no-preference) {
     html[data-hero-intro-pending] #hero .flow.prose > *,
-    html[data-hero-intro-pending] #hero #logo-link,
     html[data-hero-intro-pending] #hero .nav-item {
       opacity: 0;
     }
@@ -182,7 +181,7 @@
     window.addEventListener('hero-animation-config-change', runHeroIntro)
 
     const heroNavTargets = Array.from(
-      document.querySelectorAll('#hero #logo-link, #hero .nav-item'),
+      document.querySelectorAll('#hero .nav-item'),
     )
     if (heroIntroPending && heroNavTargets.length) {
       animateHero(
