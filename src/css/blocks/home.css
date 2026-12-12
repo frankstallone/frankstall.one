@@ -266,10 +266,6 @@
     font-size: var(--text-step-000);
   }
 
-  .home-hero .site-wordmark-image {
-    inline-size: clamp(6rem, 26vw, 9rem);
-  }
-
   .home-hero .site-navigation {
     gap: var(--spacing-xs);
   }
@@ -293,9 +289,6 @@
 @media (width < 23rem) {
   .home-hero > .site-header {
     padding-inline: var(--spacing-xs);
-  }
-  .home-hero .site-wordmark-image {
-    inline-size: 5.5rem;
   }
   .home-hero .site-navigation {
     gap: var(--spacing-2xs);
