@@ -593,6 +593,10 @@
   scroll-margin-block: 0;
 }
 
+.lyon-footer :is(.footer-track, .footer-pin, .footer-wipe) {
+  display: contents;
+}
+
 .lyon-footer .footer-art {
   display: block;
   position: absolute;
@@ -625,35 +629,61 @@
       background: transparent;
     }
 
-    .lyon-footer .footer-art {
-      mask: linear-gradient(transparent 46%, black 54%) top / 100% 250%
-        no-repeat;
-      animation: arrive-at-estates linear both;
-      animation-range: entry 0% entry 100%;
+    /* Pin the horizon natively. An extra viewport above the footer gives
+       the art room to stick until the links finish scrolling into place. */
+    .lyon-footer .footer-track {
+      position: absolute;
+      inset: -100lvh 0 0;
+      display: block;
+      pointer-events: none;
     }
 
-    .skyway-home .lyon-footer .footer-art {
+    .lyon-footer .footer-pin {
+      display: block;
+      position: sticky;
+      top: 0;
+      block-size: calc(100% - 100lvh);
+      container-type: size;
+      overflow: clip;
+    }
+
+    /* Slide a static feathered edge over the road. Move the art by the
+       opposite distance so only the edge travels. Both use the pin's height. */
+    .lyon-footer .footer-wipe {
+      display: block;
+      position: absolute;
+      inset: 0 0 -50%;
+      mask-image: linear-gradient(transparent, black 20cqh);
+      animation: reveal-estates linear both;
+    }
+
+    .lyon-footer .footer-art {
+      block-size: 100cqh;
+      animation: steady-estates linear both;
+    }
+
+    .skyway-home .lyon-footer :is(.footer-wipe, .footer-art) {
       animation-timeline: --estates;
+      animation-range: entry 22% entry 60%;
     }
   }
 }
 
-@keyframes arrive-at-estates {
+@keyframes reveal-estates {
   from {
-    transform: translateY(-100svh);
-    mask-position: top;
-    visibility: hidden;
-  }
-  22% {
-    mask-position: top;
-  }
-  60% {
-    mask-position: bottom;
+    transform: translateY(115cqh);
   }
   to {
-    transform: translateY(0);
-    mask-position: bottom;
-    visibility: visible;
+    transform: translateY(-35cqh);
+  }
+}
+
+@keyframes steady-estates {
+  from {
+    transform: translateY(-115cqh);
+  }
+  to {
+    transform: translateY(35cqh);
   }
 }
 

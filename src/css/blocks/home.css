@@ -121,9 +121,6 @@
   position: absolute;
   inset-block-start: 0;
   background: linear-gradient(to bottom, #07132499, transparent);
-  text-shadow:
-    0 1px 3px #071324,
-    0 0 8px #071324;
 }
 
 .home-intro {

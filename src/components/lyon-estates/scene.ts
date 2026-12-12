@@ -23,7 +23,6 @@ import { estatesShot } from './shot'
 import { approachPointer, fitEstatesCamera, placeEstatesCamera } from './camera'
 import { ridgeCrest } from './ridge'
 import { createRoadDust } from './dust'
-import { createDeparture } from './departure'
 
 function disposeScene(scene: Scene) {
   const materials = new Set<Material>()
@@ -66,7 +65,7 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
   const scene = new Scene()
   const motion = new Scene()
   // Reuse both color and depth while the camera rests. The road can still
-  // hide the tires and airborne dust without redrawing the stone or terrain.
+  // hide airborne dust without redrawing the stone or terrain.
   const landscape = new WebGLRenderTarget(1, 1, {
     colorSpace: SRGBColorSpace,
     depthTexture: new DepthTexture(1, 1, UnsignedIntType),
@@ -111,9 +110,8 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
   let lastTime = 0
   let dustTime = 0
   let inView = false
-  let scrolling = false
+  let lastScroll = -Infinity
   let dust: ReturnType<typeof createRoadDust>
-  const departure = createDeparture()
   let observer: ResizeObserver | undefined
   let visibility: IntersectionObserver | undefined
 
@@ -165,14 +163,16 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
   }
 
   function tick(time: number) {
-    // During the street dissolve the compositor already moves this camera.
-    // Hold its last view so pointer easing and the canopy never both need
-    // a full geometry pass. Continue the distant car and drifting dust.
-    const moving = !scrolling && (x !== targetX || y !== targetY)
-    scrolling = false
+    // Hold one view through the wipe, including gaps between wheel events.
+    // Only the paper and the wipe should move during a scroll.
+    if (time - lastScroll < 100) {
+      lastTime = time
+      frame = requestAnimationFrame(tick)
+      return
+    }
+    const moving = x !== targetX || y !== targetY
     const elapsed = time - lastTime
-    // Keep pointer response at display rate. The distant car and fine dust
-    // move by less than a pixel per frame at 20 fps.
+    // Respond to the pointer at display rate. Fine dust needs only 20 fps.
     if (moving || elapsed >= 1000 / 20 - 0.5) {
       const seconds = Math.min(elapsed / 1000, 0.1)
       lastTime = time
@@ -182,7 +182,6 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
       }
       dustTime += seconds
       dust.update(dustTime)
-      departure.update(dustTime)
       draw(moving)
     }
     frame = requestAnimationFrame(tick)
@@ -194,7 +193,6 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
     dust.points.visible = !reducedMotion.matches
     if (!inView || reducedMotion.matches) {
       dustTime = 0
-      departure.update(0)
       dust.update(0)
     }
     if (!inView || document.hidden || canvas.style.visibility === 'hidden')
@@ -228,7 +226,7 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
     await afterPaint()
     dust = createRoadDust()
     dust.points.visible = !reducedMotion.matches
-    motion.add(dust.points, departure.car)
+    motion.add(dust.points)
     // Compile against the same output space as the actual landscape pass.
     renderer.setRenderTarget(landscape)
     await renderer.compileAsync(scene, camera)
@@ -253,7 +251,7 @@ export async function renderEstates(host: HTMLElement, signal: AbortSignal) {
     document.addEventListener(
       'scroll',
       () => {
-        scrolling = true
+        lastScroll = performance.now()
       },
       { signal, passive: true },
     )
