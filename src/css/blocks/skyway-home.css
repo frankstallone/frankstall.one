@@ -515,6 +515,30 @@
   letter-spacing: -0.06em;
 }
 
+.archive-figures dd:has(.ink-strip) {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  inline-size: 100%;
+}
+
+.archive-figures div:first-child .ink-strip {
+  margin-inline-end: var(--spacing-xs);
+}
+
+.ink-strip {
+  display: flex;
+  flex: 1;
+  gap: 1px;
+  block-size: 0.7em;
+}
+
+.ink-strip span {
+  flex: 1;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-gray-1400) 7%, transparent);
+}
+
 .paper-end,
 .contact-panel .contact-content::after {
   margin-block-start: auto;

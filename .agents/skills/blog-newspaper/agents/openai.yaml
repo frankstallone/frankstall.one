@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Blog and newspaper'
+  short_description: 'Draft a frankstall.one post and preview the homepage'
+  default_prompt: 'Use $blog-newspaper to draft a post for frankstall.one, suggest pullouts from the story, and preview it in the homepage newspaper.'
