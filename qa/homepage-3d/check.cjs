@@ -306,6 +306,47 @@ async function measure(browser, url, viewport, engineChunks) {
   }
 }
 
+// Reproduce a cold GPU stall without blocking the browser or skewing cadence.
+async function checkFirstFlight(browser, url) {
+  const page = await browser.newPage()
+  await page.route('https://**/*', (route) => route.abort())
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('skyway-beacon canvas[data-gateway-ready]')
+  await page.waitForFunction(() => {
+    const [clock] = document.querySelector('.skyway-headlights').getAnimations()
+    return (
+      clock.playState === 'running' &&
+      clock.currentTime > clock.effect.getTiming().delay
+    )
+  })
+  const passes = await page.evaluate(async () => {
+    const [clock] = document.querySelector('.skyway-headlights').getAnimations()
+    const delay = clock.effect.getTiming().delay
+    const gl = document
+      .querySelector('skyway-beacon canvas')
+      .getContext('webgl2')
+    const clear = gl.clear.bind(gl)
+    let carFrames = 0
+    gl.clear = (mask) => {
+      // Only the car gets a separate depth pass over the sky.
+      const ms = clock.currentTime - delay
+      if (mask === gl.DEPTH_BUFFER_BIT && ms > 700 && ms < 1200) carFrames++
+      clear(mask)
+    }
+    clock.currentTime += 1550
+    const flash = document.querySelector('.skyway-flash')
+    for (let i = 0; i < 180; i++) {
+      await new Promise(requestAnimationFrame)
+      if (Number(flash.style.opacity) > 0) return { carFrames, flashed: true }
+      if (clock.currentTime - delay > 1800) break
+    }
+    return { carFrames, flashed: false }
+  })
+  await page.close()
+  assert.ok(passes.carFrames >= 3, 'first flight draws the car before the fire')
+  assert.ok(passes.flashed, 'first flight still reaches the flash')
+}
+
 async function main() {
   const engineChunks = new Set()
   const server = serve(path.resolve(process.argv[2] || 'dist'), engineChunks)
@@ -326,6 +367,7 @@ async function main() {
       results.push(result)
       console.log(JSON.stringify(result))
     }
+    await checkFirstFlight(browser, origin)
     for (const r of results) {
       assert.equal(r.view.width, r.viewport.width)
       assert.equal(r.view.returned, 'finished')
