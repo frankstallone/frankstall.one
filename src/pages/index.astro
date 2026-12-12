@@ -1,10 +1,38 @@
 ---
 import { getCollection } from 'astro:content'
+import { prismWeights } from '@components/mdx/prism-weights'
 import Layout from '../layouts/Layout.astro'
 
 const latestPosts = (await getCollection('blog'))
   .sort((a, b) => b.data.publishDate.valueOf() - a.data.publishDate.valueOf())
   .slice(0, 2)
+
+// Use the same amber swatches as the five bullets in the article's tonal guide.
+const amberScale = prismWeights.map((row) => row[3])
+const amberGroups = prismWeights
+  .filter(([weight]) => ['050', '200', '500', '750', '950'].includes(weight))
+  .map((row) => row[3])
+
+type StoryFigure = {
+  label: string
+  value: string | number
+  swatches?: string[]
+}
+
+const storyFigures: Record<string, StoryFigure[]> = {
+  'organizing-decades-of-photos-with-an-ai-agent': [
+    { label: 'Photo archive', value: '3 TB' },
+    { label: 'Event folders', value: '310' },
+  ],
+  'why-i-built-tonal-foundry': [
+    {
+      label: 'Weights per scale',
+      value: amberScale.length,
+      swatches: amberScale,
+    },
+    { label: 'Tonal groups', value: amberGroups.length, swatches: amberGroups },
+  ],
+}
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'long',
@@ -52,16 +80,24 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
               </h3>
               <p>{post.data.description}</p>
               {index === 0 &&
-                post.id === 'organizing-decades-of-photos-with-an-ai-agent' && (
+                // Leave the figures behind when a story moves to the narrow column.
+                storyFigures[post.id] && (
                   <dl class="archive-figures">
-                    <div>
-                      <dt>Photo archive</dt>
-                      <dd>3 TB</dd>
-                    </div>
-                    <div>
-                      <dt>Event folders</dt>
-                      <dd>310</dd>
-                    </div>
+                    {storyFigures[post.id].map(({ label, value, swatches }) => (
+                      <div>
+                        <dt>{label}</dt>
+                        <dd>
+                          {value}
+                          {swatches && (
+                            <span class="ink-strip" aria-hidden="true">
+                              {swatches.map((color) => (
+                                <span style={{ backgroundColor: color }} />
+                              ))}
+                            </span>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
                   </dl>
                 )}
             </article>
