@@ -171,7 +171,23 @@ async function checkMotion(page, mobile) {
       return [style.visibility, style.opacity]
     })
     assert.deepEqual(sky, ['visible', '1'], 'continuous sky at ' + progress)
+    if (progress === 0.6) {
+      const top = await page
+        .locator('.news-sheet')
+        .evaluate((el) => el.getBoundingClientRect().top / innerHeight)
+      assert.ok(top > 0.25 && top < 1 / 3, 'paper reaches the upper third')
+    }
   }
+  const main = page.locator('#main')
+  await main.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }))
+  await page.waitForFunction(
+    () => {
+      const top = document.getElementById('main').getBoundingClientRect().top
+      return top >= 0 && top < 40
+    },
+    null,
+    { timeout: 2000 },
+  )
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForFunction(
     () =>

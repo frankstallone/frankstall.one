@@ -62,12 +62,16 @@
   mask: url('/media/skyway/breeze-wide.png') center / 100% 100% no-repeat;
 }
 
-/* The camera moves during the first part of a native scroll. The paper
-   follows in normal flow so focus, fragment links and reverse scroll agree. */
+/* The camera and paper follow the same native scroll in both directions. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll(root block)) {
     .street-story {
+      --paper-arrival: 72svh;
       padding-block-start: 0;
+    }
+
+    .skyway-range {
+      block-size: var(--paper-arrival);
     }
 
     .street-camera {
@@ -123,8 +127,21 @@
       animation-range: 0px var(--sky-descent);
     }
 
+    /* Keep the first glimpse of the paper, then lift it over the road. */
     .street-story > .paper-pages {
+      --paper-rise: 22svh;
+      margin-block-start: calc(-1 * var(--paper-rise));
       z-index: 1;
+      animation: approach-paper linear both;
+      animation-range: 25svh var(--paper-arrival);
+    }
+
+    /* Fragment jumps measure the paper before it finishes rising. Animate
+       a length because Chrome changes scroll-margin in a single step. */
+    .news-sheet :is(#main, #contact, #book-call) {
+      scroll-margin-block-start: calc(var(--paper-offset) + var(--spacing-s));
+      animation: paper-anchor-offset linear both;
+      animation-range: 25svh var(--paper-arrival);
     }
 
     .skyway-opening :is(.site-header, .home-intro) {
@@ -137,11 +154,37 @@
       :is(
         .live-skyway,
         .skyway-gateway,
+        .paper-pages,
+        .news-sheet :is(#main, #contact, #book-call),
         .skyway-opening .site-header,
         .skyway-opening .home-intro
       ) {
       animation-timeline: scroll(root block);
     }
+  }
+}
+
+@keyframes approach-paper {
+  from {
+    transform: translateY(var(--paper-rise));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@property --paper-offset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes paper-anchor-offset {
+  from {
+    --paper-offset: var(--paper-rise);
+  }
+  to {
+    --paper-offset: 0px;
   }
 }
 
