@@ -301,6 +301,7 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
   const depth = foreground ? 1.32 : 1
   const positions: number[] = []
   const colors: number[] = []
+  const indices: number[] = []
   const leaves: Leaf[] = []
   const bark = new Color(foreground ? '#1c1a16' : '#1e1a16')
   const deepLeaf = new Color('#101c1a')
@@ -343,10 +344,12 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
         const color = bark
           .clone()
           .multiplyScalar(facets[side] * varied(0.86, 1.14))
-        for (const vertex of [a, b, c, a, c, d]) {
+        const base = positions.length / 3
+        for (const vertex of [a, b, c, d]) {
           positions.push(vertex.x, vertex.y, vertex.z)
           colors.push(color.r, color.g, color.b)
         }
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
       }
     }
   }
@@ -450,6 +453,7 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
   }
 
   const wood = new BufferGeometry()
+  wood.setIndex(indices)
   wood.setAttribute('position', new Float32BufferAttribute(positions, 3))
   wood.setAttribute('color', new Float32BufferAttribute(colors, 3))
   wood.computeVertexNormals()
@@ -457,6 +461,9 @@ function makeTreeGeometry(tree: Tree, random: () => number) {
 }
 
 function leafGeometry() {
+  // A foreground leaf is about seven pixels long in the source photograph.
+  // Six facets keep the pointed tip and raised midrib in both the view and
+  // the canopy depth pass. The same blade is instanced over 12,000 times.
   const geometry = new BufferGeometry()
   geometry.setAttribute(
     'position',
@@ -465,45 +472,30 @@ function leafGeometry() {
         0,
         0,
         0, // stem
-        -0.21,
-        0.29,
+        -0.275,
+        0.34,
         0.025,
-        -0.28,
-        0.56,
-        -0.02,
-        -0.19,
-        0.79,
-        -0.04,
+        -0.236,
+        0.73,
+        -0.042,
         0.038,
         1,
         -0.13, // tip
-        0.22,
-        0.79,
-        -0.075,
-        0.3,
-        0.55,
-        -0.06,
-        0.22,
-        0.29,
-        -0.015,
-        0.005,
-        0.31,
-        0.075, // raised midrib
+        0.255,
+        0.73,
+        -0.071,
+        0.282,
+        0.34,
+        -0.025,
         0.014,
-        0.57,
-        0.147,
-        0.03,
-        0.79,
-        0.033,
+        0.54,
+        0.131, // raised midrib
       ],
       3,
     ),
   )
-  geometry.setIndex([
-    0, 7, 8, 0, 8, 1, 1, 8, 2, 2, 8, 9, 2, 9, 3, 3, 9, 10, 3, 10, 4, 8, 7, 6, 8,
-    6, 9, 9, 6, 5, 9, 5, 10, 10, 5, 4,
-  ])
-  const tint = [0.55, 0.9, 0.84, 0.92, 0.72, 0.9, 0.86, 0.84, 1, 1.12, 0.92]
+  geometry.setIndex([0, 5, 6, 0, 6, 1, 1, 6, 2, 2, 6, 3, 3, 6, 4, 4, 6, 5])
+  const tint = [0.55, 0.88, 0.91, 0.72, 0.9, 0.84, 1.1]
   geometry.setAttribute(
     'color',
     new Float32BufferAttribute(
@@ -629,10 +621,10 @@ export function createStreetTrees() {
     const leafMaterial = new MeshPhongMaterial({
       side: DoubleSide,
       vertexColors: true,
-      specular: new Color('#66615b'),
-      shininess: 41,
-      emissive: new Color('#293932'),
-      emissiveIntensity: 0.017,
+      specular: new Color('#878583'),
+      shininess: 32,
+      emissive: new Color('#30374a'),
+      emissiveIntensity: 0.047,
     })
     bendWithWind(leafMaterial, tree, seconds, true)
     const blades = leafGeometry()
@@ -654,7 +646,7 @@ export function createStreetTrees() {
         0,
         1,
       )
-      const sheen = random() < 0.02 + 0.16 * exposure ? 0.96 : 0.16
+      const sheen = random() < 0.02 + 0.16 * exposure ? 2.25 : 0.16
       traits.set(
         [
           random() * Math.PI * 2,

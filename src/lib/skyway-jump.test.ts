@@ -8,6 +8,7 @@ import {
   flightSeconds,
   ignitionSeconds,
   sampleFlight,
+  straightenSeconds,
 } from './skyway-lanes'
 
 describe.each([
@@ -64,11 +65,12 @@ describe.each([
     })
 
     it('enters at the previous departure speed and keeps accelerating', () => {
-      // The first millisecond must already match the previous flyby's exit
-      // speed in meters per second, before acceleration can mask a slow start.
+      // Moving the start farther down the lane must not slow the car.
       const entrySpeed =
         frames[1].position.distanceTo(frames[0].position) * 1000
       expect(entrySpeed).toBeGreaterThanOrEqual(oldExitSpeed)
+      expect(frames[0].width).toBeLessThan(0.07)
+      expect(straightenSeconds).toBeGreaterThan(1)
       let entryPixels = 0
       let previousTravel = 0
       let previousMeters = 0
@@ -77,12 +79,15 @@ describe.each([
       let travel = 0
       // Integrate along the bend. An endpoint chord would cut across the hairpin.
       for (let i = 1; i < frames.length; i++) {
-        travel += distance(frames[i].center, frames[i - 1].center)
+        const step = distance(frames[i].center, frames[i - 1].center)
+        travel += step
         meters += frames[i].position.distanceTo(frames[i - 1].position)
-        if (i % 50 !== 0) continue
-        if (i <= 400) entryPixels += travel * viewportHeight
-        if (i === 200)
+        // Compare screen coverage at the same fractions of the run-up.
+        if (i <= Math.round(800 * straightenSeconds))
+          entryPixels += step * viewportHeight
+        if (i === Math.round(400 * straightenSeconds))
           expect(entryPixels).toBeGreaterThan(oldApproachPixels * 0.3)
+        if (i % 50 !== 0) continue
         expect(meters).toBeGreaterThan(previousMeters)
         expect(travel).toBeGreaterThan(previousTravel)
         const growth = frames[i].width / frames[i - 50].width
@@ -93,7 +98,6 @@ describe.each([
         previousGrowth = growth
         travel = 0
       }
-      // Match the screen travel of the old approach’s final 400 milliseconds.
       expect(entryPixels).toBeGreaterThanOrEqual(oldApproachPixels * 0.95)
       const exitSpeed =
         frames.at(-1)!.position.distanceTo(frames.at(-2)!.position) * 1000
@@ -136,6 +140,10 @@ it.each([false, true])(
     const jump = createSkywayJump(portrait, aspect, plate, fuel)
     const { starts, directions, lit } = jump.mesh.material.uniforms
     try {
+      // The portrait lamp's top rail begins 55% down the photograph.
+      if (portrait) {
+        for (const mark of starts.value) expect(mark.y).toBeLessThan(0.55)
+      }
       expect(jump.update(crossingSeconds)).toBe(0)
       expect(jump.corona.visible).toBe(true)
       expect(jump.mesh.visible).toBe(true)

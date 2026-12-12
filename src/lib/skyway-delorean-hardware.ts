@@ -210,13 +210,13 @@ export function createDeloreanHardware() {
   group.name = 'Folded wheels, chassis and time circuits'
   const steel = new MeshStandardMaterial({
     color: 0x9a9fa1,
-    metalness: 0.68,
-    roughness: 0.39,
+    metalness: 0.86,
+    roughness: 0.235,
   })
   const casting = new MeshStandardMaterial({
     color: 0x5d6265,
-    metalness: 0.54,
-    roughness: 0.56,
+    metalness: 0.63,
+    roughness: 0.42,
   })
   const dark = new MeshStandardMaterial({
     color: 0x24272b,
@@ -300,16 +300,17 @@ export function createDeloreanHardware() {
   ) {
     const w = width / 2,
       l = length / 2
-    const shape = new Shape([
-      new Vector2(-w + clip, l),
-      new Vector2(w - clip, l),
-      new Vector2(w, l - clip),
-      new Vector2(w, -l + clip),
-      new Vector2(w - clip, -l),
-      new Vector2(-w + clip, -l),
-      new Vector2(-w, -l + clip),
-      new Vector2(-w, l - clip),
-    ])
+    // A pressed return catches a continuous highlight around each corner.
+    const shape = new Shape()
+    shape.moveTo(-w + clip, l)
+    shape.lineTo(w - clip, l)
+    shape.quadraticCurveTo(w, l, w, l - clip)
+    shape.lineTo(w, -l + clip)
+    shape.quadraticCurveTo(w, -l, w - clip, -l)
+    shape.lineTo(-w + clip, -l)
+    shape.quadraticCurveTo(-w, -l, -w, -l + clip)
+    shape.lineTo(-w, l - clip)
+    shape.quadraticCurveTo(-w, l, -w + clip, l)
     if (vents) {
       for (const column of [-1, 1]) {
         for (let row = 0; row < 5; row++) {
@@ -332,8 +333,8 @@ export function createDeloreanHardware() {
       depth: thickness,
       bevelSize: 0.01,
       bevelThickness: 0.01,
-      bevelSegments: 1,
-      curveSegments: 6,
+      bevelSegments: vents ? 1 : 2,
+      curveSegments: vents ? 6 : 3,
     })
     add(material, g.rotateX(-Math.PI / 2).translate(...center))
   }
@@ -777,7 +778,7 @@ export function createDeloreanHardware() {
         0.94 + 0.04 * Math.sin(seconds * 29) + 0.02 * Math.sin(seconds * 53)
       cable.emissiveIntensity = charge * charge * (2.1 + 0.45 * pulse)
       for (const material of chargedMetals)
-        material.emissiveIntensity = 0.01 + charge * 0.3 * pulse
+        material.emissiveIntensity = 0.01 + charge * 0.13 * pulse
       plasma.uniforms.charge.value = charge
       plasma.uniforms.seconds.value = seconds
       plasma.visible = halo.visible = charge > 0.025

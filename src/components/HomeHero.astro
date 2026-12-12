@@ -3,13 +3,20 @@ import Header from './Header.astro'
 import HeroWords from './hero-words.astro'
 import SkywayScene from './skyway-scene.astro'
 import StreetReflections from './street-reflections.astro'
+
+interface Props {
+  street: string
+}
 ---
 
-<div id="hero" class="home-hero">
+<div class="home-hero">
   <div class="live-skyway">
-    <div class="panorama-road" aria-hidden="true"><StreetReflections /></div>
+    <div class="panorama-road" aria-hidden="true">
+      <StreetReflections src={Astro.props.street} />
+    </div>
     <SkywayScene />
   </div>
+  <div class="skyway-flash" aria-hidden="true"></div>
   <Header />
   <div class="wrapper home-intro">
     <div class="home-intro-copy">
@@ -19,15 +26,19 @@ import StreetReflections from './street-reflections.astro'
       </h1>
     </div>
   </div>
-  <div class="skyway-flash" aria-hidden="true"></div>
 </div>
 
 <style>
   .skyway-flash {
     position: absolute;
     inset: 0;
-    z-index: 2;
-    background: var(--color-gray-100);
+    background: radial-gradient(
+      ellipse 65% 80% at 80% 17%,
+      #f6fcff 0%,
+      #a1d8ffb3 25%,
+      #5681e43b 64%,
+      transparent
+    );
     opacity: 0;
     pointer-events: none;
   }

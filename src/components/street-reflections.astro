@@ -1,4 +1,25 @@
-<street-reflections aria-hidden="true"></street-reflections>
+---
+interface Props {
+  src: string
+}
+---
+
+<street-reflections aria-hidden="true">
+  <picture>
+    <source
+      media="(orientation: portrait)"
+      srcset="/media/skyway/street-portrait.webp"
+    />
+    <img
+      src={Astro.props.src}
+      width="2048"
+      height="1152"
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
+  </picture>
+</street-reflections>
 
 <style>
   street-reflections {
@@ -6,10 +27,56 @@
     inset: 0;
     pointer-events: none;
   }
+  street-reflections img {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Extend the top of the clouds just beyond the crop. This guard band
+     prevents a hard seam as the last airborne lamps disappear. */
+  street-reflections::after {
+    content: '';
+    position: absolute;
+    inset: -100% 0 100%;
+    transform: scaleY(-1);
+    background: var(--street-photo) center / cover no-repeat;
+  }
+  street-reflections::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: url('/media/skyway/street-horizon.webp') center / cover
+      no-repeat;
+  }
+  @media (orientation: portrait) {
+    street-reflections::before {
+      display: none;
+    }
+  }
   street-reflections :global(canvas) {
+    position: relative;
+    z-index: 2;
     width: 100%;
     height: 100%;
     display: block;
+  }
+  /* Match the street camera's focus at the distance of the moving leaves.
+     The photographed curb and brickwork underneath stay sharp. */
+  @media (orientation: landscape) {
+    street-reflections :global(canvas) {
+      filter: blur(0.68px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    street-reflections :global(canvas) {
+      transition: opacity 300ms ease-out;
+      @starting-style {
+        opacity: 0;
+      }
+    }
   }
 </style>
 
@@ -22,34 +89,60 @@
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const events = new AbortController()
       let view: Awaited<ReturnType<typeof createStreetReflections>> | undefined
-      let wanted = false,
-        attempted = false
-      const active = () => wanted && !reduced.matches && !document.hidden
+      let descending = false
+      let covered = false
+      const plate = this.querySelector('img')!
+      let requested = ''
+      const active = () =>
+        descending &&
+        !covered &&
+        !reduced.matches &&
+        !document.hidden &&
+        !!this.clientWidth
       const sync = async () => {
-        if (view) return view.setActive(active())
-        if (attempted || !active()) return
-        attempted = true
+        const url = plate.currentSrc
+        if (url === requested) return view?.setActive(active())
+        view?.dispose()
+        view = undefined
+        requested = ''
+        if (!plate.naturalWidth || !active()) return
+        requested = url
         try {
           const { createStreetReflections } =
             await import('../lib/street-reflections')
-          if (events.signal.aborted) return
-          const ready = await createStreetReflections(this)
-          if (events.signal.aborted) return ready.dispose()
+          if (events.signal.aborted || requested !== url) return
+          const ready = await createStreetReflections(this, plate)
+          if (events.signal.aborted || requested !== url) return ready.dispose()
           view = ready
           view.setActive(active())
         } catch {
           // The panorama already includes the photographed trees and road.
         }
       }
+      plate.addEventListener('load', sync, { signal: events.signal })
       reduced.addEventListener('change', sync, { signal: events.signal })
       document.addEventListener('visibilitychange', sync, {
         signal: events.signal,
       })
-      const observer = new IntersectionObserver(([entry]) => {
-        wanted = entry.isIntersecting
-        void sync()
-      })
-      observer.observe(this)
+      const pages = this.closest('main')!.querySelector('.paper-pages')!
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.target === pages)
+              descending = entry.intersectionRatio >= 0.001
+            else
+              covered =
+                entry.intersectionRatio >= 0.6 ||
+                entry.boundingClientRect.top <= 0
+          }
+          void sync()
+        },
+        { threshold: [0.001, 0.6] },
+      )
+      // The paper's top padding enters the frame as the sky begins moving.
+      observer.observe(pages)
+      // The street is fully covered when the footer mask reaches the sky.
+      observer.observe(document.querySelector('.lyon-footer')!)
       this.stop = () => {
         events.abort()
         observer.disconnect()

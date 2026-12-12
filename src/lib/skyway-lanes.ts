@@ -16,11 +16,13 @@ import { hoverAxles } from './skyway-delorean-dimensions'
 
 type Point = [number, number]
 
-export const chargeStartSeconds = 0.2
-export const straightenSeconds = 0.51
+// Start farther down the lane at the same speed. The final 130 ms are a
+// straight, accelerating pass over the lens.
+export const chargeStartSeconds = 0.68
+export const straightenSeconds = 1.22
 export const ignitionSeconds = straightenSeconds
-export const crossingSeconds = 0.54
-export const exitSeconds = 0.64
+export const crossingSeconds = 1.25
+export const exitSeconds = 1.35
 export const flashSeconds = exitSeconds + 0.02
 export const flightSeconds = flashSeconds + 3.9
 
@@ -46,6 +48,7 @@ type Storyboard = {
   exitRear: Point
   crossSpan: number
   crossAngle: number
+  bank: number
   closingRate: number
   crossingWidth: number
 }
@@ -65,11 +68,12 @@ const wide: Storyboard = {
     [0.515, 0.492],
   ],
   photoAspect: 2048 / 1159,
-  entryDepth: 32,
+  entryDepth: 65,
   crossRear: [0.5408, 0.458],
   exitRear: [0.994096, -0.39193],
   crossSpan: 0.107,
   crossAngle: 0.64,
+  bank: -0.07,
   closingRate: 0.8,
   crossingWidth: 0.34,
 }
@@ -87,11 +91,12 @@ const phone: Storyboard = {
     [0.736, 0.603],
   ],
   photoAspect: 1008 / 1351,
-  entryDepth: 68.3,
+  entryDepth: 128,
   crossRear: [0.79869, 0.465],
   exitRear: [1.002052, -0.23625],
   crossSpan: 0.183,
   crossAngle: 0.56,
+  bank: -0.32,
   closingRate: 0.85,
   crossingWidth: 0.56,
 }
@@ -119,6 +124,9 @@ function buildPass(board: Storyboard) {
   const side = new Vector3()
     .crossVectors(new Vector3(0, 1, 0), nose)
     .normalize()
+    // Keep the near sill in view as the portrait lane climbs. Rotating the
+    // basis before projecting the axle keeps the fire on both tires.
+    .applyAxisAngle(nose, board.bank)
   const up = new Vector3().crossVectors(nose, side)
   const rotation = new Quaternion().setFromRotationMatrix(
     new Matrix4().makeBasis(side, up, nose),

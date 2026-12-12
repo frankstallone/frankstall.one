@@ -79,7 +79,7 @@ export function createDeloreanBody() {
     name: 'Brushed stainless steel',
     color: 0xb9bec2,
     metalness: 0.83,
-    roughness: 0.24,
+    roughness: 0.195,
     side: DoubleSide,
   })
   // Fine directional brushing breaks up the reflection without printing a
@@ -114,6 +114,16 @@ export function createDeloreanBody() {
         float detail = 1. - smoothstep(0.4, 2.6, fwidth(acrossGrain));
         float millFinish = sin(steelPosition.z*2.3+steelPosition.x)*sin(steelPosition.x*4.9-.7*steelPosition.z);
         roughnessFactor += .033*millFinish + detail * .035 * (sin(acrossGrain) + .42*sin(acrossGrain*1.71));`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `// At long range the narrow sky reflection on the roof falls below
+        // a pixel. Preserve it along the silhouette as the car banks.
+        float grazing = 1. - saturate(abs(dot(normal, normalize(vViewPosition))));
+        float skylight = smoothstep(.8, 1.1, steelPosition.y)
+          * smoothstep(38., 76., length(vViewPosition));
+        outgoingLight += vec3(2.9,4.9,7.2) * skylight * (.32 + .68 * grazing * grazing);
+        #include <opaque_fragment>`,
       )
   }
   const graphite = new MeshStandardMaterial({
@@ -152,7 +162,7 @@ export function createDeloreanBody() {
     name: 'Inner sealed beam',
     color: 0xd1d2be,
     emissive: 0xffdb9a,
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 1.85,
     roughness: 0.15,
     metalness: 0.35,
   })
@@ -160,7 +170,7 @@ export function createDeloreanBody() {
     name: 'Outer sealed beam',
     color: 0xffefd0,
     emissive: 0xffce91,
-    emissiveIntensity: 1.55,
+    emissiveIntensity: 3.7,
     roughness: 0.16,
     metalness: 0.23,
   })
@@ -527,12 +537,16 @@ export function createDeloreanBody() {
   ]
   const wrap = [
     [-1, -0.115],
+    [-0.986, -0.072],
     [-0.957, -0.04],
+    [-0.917, -0.019],
     [-0.86, -0.009],
     [-0.45, 0],
     [0.45, 0],
     [0.86, -0.009],
+    [0.917, -0.019],
     [0.957, -0.04],
+    [0.986, -0.072],
     [1, -0.115],
   ]
   for (let i = 1; i < bumperSections.length; i++) {
@@ -544,8 +558,8 @@ export function createDeloreanBody() {
     ])
     if (i === 8) {
       // Leave the radiator inlet open between the cheek blocks.
-      strip(material, rows.slice(0, 4))
-      strip(material, rows.slice(4))
+      strip(material, rows.slice(0, rows.length / 2))
+      strip(material, rows.slice(rows.length / 2))
     } else strip(material, rows)
   }
   box(graphite, [1.64, 0.072, 0.2], [0, 0.127, 1.924])

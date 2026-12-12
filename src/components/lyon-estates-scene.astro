@@ -38,7 +38,7 @@
 
   @media (max-aspect-ratio: 5/4) {
     lyon-estates-scene img {
-      transform: translateY(-38%);
+      transform: translateY(-43%);
     }
   }
 </style>
@@ -57,15 +57,15 @@
           observer.disconnect()
           void this.mountScene(lifetime.signal)
         },
-        { rootMargin: '200px' },
+        { rootMargin: '500px' },
       )
-      this.observer.observe(this)
+      this.observer.observe(this.closest('footer')!)
     }
 
     private async mountScene(signal: AbortSignal) {
       try {
         const { renderEstates } = await import('./lyon-estates/scene')
-        if (!signal.aborted) renderEstates(this, signal)
+        if (!signal.aborted) await renderEstates(this, signal)
       } catch {
         // The still from the procedural scene stays visible if WebGL is unavailable.
       }

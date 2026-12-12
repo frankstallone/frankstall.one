@@ -64,7 +64,7 @@ export const terrainDepth = [
 
 // Interpolate the exact triangle supporting a loose stone, even where the
 // continuous wheel rut lies a few centimetres below the tessellated surface.
-function surfaceHeight(x: number, depth: number) {
+export function surfaceHeight(x: number, depth: number) {
   const i = terrainX.findIndex((v) => v >= x)
   const j = terrainDepth.findIndex((v) => v >= depth)
   const xa = terrainX[i - 1],

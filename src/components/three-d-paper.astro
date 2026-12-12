@@ -1,21 +1,9 @@
----
-interface Props {
-  variant: 'original'
-}
-
-const { variant } = Astro.props
----
-
-<three-d-paper aria-hidden="true" data-variant={variant}>
+<three-d-paper aria-hidden="true">
   <canvas></canvas>
 </three-d-paper>
 
 <script>
-  interface Paper {
-    resize(foldOffset: number): void
-    paint(progress: number, cornerLift: number): void
-    dispose(): void
-  }
+  import type { mountNewsprint } from '../shaders/3d-paper/newsprint'
 
   class ThreeDPaper extends HTMLElement {
     private controller?: AbortController
@@ -41,7 +29,7 @@ const { variant } = Astro.props
       let failed = false
       let lost = false
       let frame = 0
-      let paper: Paper | undefined
+      let paper: Awaited<ReturnType<typeof mountNewsprint>> | undefined
 
       const draw = (now: number) => {
         frame = 0
@@ -100,8 +88,8 @@ const { variant } = Astro.props
         if (!document.hidden && !paper && !loading && !failed) {
           loading = true
           try {
-            const source = '/media/skyway/original-paper.js'
-            const { mountNewsprint } = await import(/* @vite-ignore */ source)
+            const { mountNewsprint } =
+              await import('../shaders/3d-paper/newsprint')
             if (signal.aborted || document.hidden) return
             const stories = Array.from(
               sheet.querySelectorAll('.news-stories article'),
@@ -110,7 +98,9 @@ const { variant } = Astro.props
                 copy: article.querySelector('p')?.textContent?.trim() ?? '',
               }),
             )
-            paper = mountNewsprint(canvas, stories) as Paper
+            const ready = await mountNewsprint(canvas, stories)
+            if (signal.aborted) return ready.dispose()
+            paper = ready
             resize()
           } catch {
             // WebGL or the module can be unavailable. The CSS sheet stays visible.
