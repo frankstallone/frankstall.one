@@ -1,5 +1,7 @@
 # Homepage scenes · December 11, 2026
 
+**December 12 update.** The captures and scores below document the December 11 review at `cd4951e`. The paper now starts entering after 6% of a screen of scrolling, down from 46%. Its headlines use Inter again. The [browser check](check.cjs) verifies that the paper and flight overlap and that the headlines match the section headings.
+
 The target is **10/10 for each item**. Two reviewers scored the browser captures independently against the same references. Neither wrote the implementation. The table uses the lower complete score for each item, with no rounding. The first newsprint review covered only four criteria, so its baseline uses the one complete review.
 
 | Item | [Before](before.webp) | [1](round1.webp) | [2](round2.webp) | [3](round3.webp) | [4](round4.webp) | [5](round5.webp) | [Final](final.webp) | What changed or still limits the score |

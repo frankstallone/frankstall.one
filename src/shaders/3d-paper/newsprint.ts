@@ -74,7 +74,7 @@ function makeFiberTexture() {
 
 // A second impression seen through the stock. The words come from the public
 // articles on the front. Form values never enter a texture.
-function makeVersoTexture(stories: Story[]) {
+function makeVersoTexture(stories: Story[], fontFamily: string) {
   const tile = document.createElement('canvas')
   tile.width = 600
   tile.height = 1000
@@ -88,9 +88,9 @@ function makeVersoTexture(stories: Story[]) {
     const x = 16 + 290 * index
     for (const y of [52 + index * 235, 690 - index * 117]) {
       ctx.fillRect(x, y, 253, 1)
-      ctx.font = 'bold 18px Georgia, serif'
+      ctx.font = `bold 18px ${fontFamily}`
       ctx.fillText(story.title, x, y + 23, 253)
-      ctx.font = '12px Georgia, serif'
+      ctx.font = `12px ${fontFamily}`
       let line = ''
       let baseline = y + 44
       for (const word of story.copy.split(/\s+/)) {
@@ -128,7 +128,7 @@ export async function mountNewsprint(
   camera.position.z = 4
 
   const fiber = makeFiberTexture()
-  const verso = makeVersoTexture(stories)
+  const verso = makeVersoTexture(stories, getComputedStyle(canvas).fontFamily)
   const uniforms = {
     uFiber: { value: fiber },
     uVerso: { value: verso },

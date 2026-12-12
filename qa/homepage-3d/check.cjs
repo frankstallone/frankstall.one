@@ -143,6 +143,25 @@ async function checkMotion(page, mobile) {
     null,
     { timeout: 2000 },
   )
+  // The paper should already be entering while the flight is still active.
+  await page.evaluate(() => scrollOver(innerHeight * 0.2, 240))
+  const overlap = await page.evaluate(() => {
+    const sheet = document.querySelector('.news-sheet')
+    const family = getComputedStyle(sheet.querySelector('h2')).fontFamily
+    return {
+      paperVisible: sheet.getBoundingClientRect().top < innerHeight,
+      flight: document.querySelector('.skyway-headlights').getAnimations()[0]
+        ?.playState,
+      matchingHeadings: [...sheet.querySelectorAll('h3')].every(
+        (heading) => getComputedStyle(heading).fontFamily === family,
+      ),
+    }
+  })
+  assert.deepEqual(overlap, {
+    paperVisible: true,
+    flight: 'running',
+    matchingHeadings: true,
+  })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForFunction(
     () =>

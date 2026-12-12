@@ -155,22 +155,17 @@ function lampKeyframes(portrait: boolean) {
           button.style.setProperty('--gateway-pitch', `${-y * 7}deg`)
         }
       }
-      // A sticky panorama still intersects the viewport after its sky has
-      // faded. The sheet reaches the bottom edge at the end of that fade.
-      const scrolling = CSS.supports('animation-timeline: scroll(root block)')
-      const sheet = this.closest('main')!.querySelector('.news-sheet')!
+      // The sticky sky overlaps the paper. Observe its scroll range in the
+      // document so fast jumps and reverse scrolling use the same cutoff.
+      const range = this.closest('main')!.querySelector('.skyway-range')!
       const observer = new IntersectionObserver(([entry]) => {
-        visible = scrolling
-          ? sheet.getBoundingClientRect().top >
-            (entry.rootBounds?.bottom ?? innerHeight)
-          : entry.isIntersecting
+        visible = entry.isIntersecting
         if (!visible && launch === 'played') flightClock?.finish()
         void sync()
       })
-      observer.observe(scrolling ? sheet : this)
-      // End, Home and footer links can skip the whole sheet in one frame.
-      // In that case the sheet alone never crosses an intersection threshold.
-      if (scrolling) observer.observe(document.getElementById('footer')!)
+      observer.observe(
+        CSS.supports('animation-timeline: scroll(root block)') ? range : this,
+      )
       // Prepare the scene in parallel. The navigation owns the launch cue.
       const cueOpening = () => {
         if (events.signal.aborted || reduced.matches || launch !== 'waiting')
