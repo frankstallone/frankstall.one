@@ -35,7 +35,7 @@ const coronaFragment = `
     vec2 uv = vec2(p.x/aspect, 1.-p.y);
     float sky = dot(texture2D(photo,uv).rgb,vec3(.21,.72,.07));
     float wisps = .5 + .5*sin(q.x*9. + sin(q.y*11.-seconds*.8));
-    float spill = charge * exp(-distance2*1.4) * (.20 + .24*pow(sky,.24));
+    float spill = charge * exp(-distance2*1.35) * (.31 + .42*pow(sky,.24));
     gl_FragColor = vec4(mix(vec3(.28,.55,.95),vec3(.38,.67,1.),wisps*.35),spill);
   }`
 
@@ -55,7 +55,7 @@ export function createSkywayJump(
     const anchor = point(wheel)
     // The rear deck projects past the wheels. Leave both burning lengths
     // visible beyond it when the car first crosses the lens.
-    const back = (portrait ? 0.132 : 0.117) / (crossing.rear[1] - final.rear[1])
+    const back = (portrait ? 0.073 : 0.117) / (crossing.rear[1] - final.rear[1])
     return anchor.addScaledVector(anchor.clone().sub(ends[i]), back)
   })
   const widths = new Vector2(

@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BufferGeometry,
   CatmullRomCurve3,
   ExtrudeGeometry,
@@ -8,6 +9,7 @@ import {
   LineCurve3,
   Mesh,
   Path,
+  PlaneGeometry,
   ShaderMaterial,
   Shape,
   SRGBColorSpace,
@@ -238,7 +240,7 @@ const rightLamp: Point[] = [
 function lamp(cx: number, cy: number, profile: Point[]) {
   const geometry = new LatheGeometry(
     profile.map(([r, h]) => new Vector2(r, h)),
-    96,
+    56,
   )
   const positions = geometry.attributes.position
   const uv = geometry.attributes.uv
@@ -271,7 +273,11 @@ export function createGatewayModel(image: HTMLImageElement) {
   texture.colorSpace = SRGBColorSpace
   texture.needsUpdate = true
   const material = new ShaderMaterial({
-    uniforms: { artwork: { value: texture }, signal: { value: 0 } },
+    uniforms: {
+      artwork: { value: texture },
+      signal: { value: 0 },
+      charge: { value: 0 },
+    },
     vertexShader: `
       attribute float paint;
       varying float ink;
@@ -286,7 +292,7 @@ export function createGatewayModel(image: HTMLImageElement) {
       }`,
     fragmentShader: `
       uniform sampler2D artwork;
-      uniform float signal;
+      uniform float signal, charge;
       varying float ink;
       varying vec2 artUV;
       varying vec3 local;
@@ -294,7 +300,7 @@ export function createGatewayModel(image: HTMLImageElement) {
       varying vec3 originalNormal;
       void main(){
         vec3 n=normalize(facing), sun=normalize(vec3(.78,.34,.52));
-        vec4 photo=texture2D(artwork,artUV);
+        vec4 photo=texture2D(artwork,artUV,-.65);
         // Use a clean patch of painted metal from the right lamp crown on
         // hidden surfaces. Mirror the small patch across repeats at the seams.
         vec2 tile=1.-abs(mod(vec2(local.x+.61*local.z,local.y-.42*local.z)/vec2(50.,16.),2.)-1.);
@@ -302,15 +308,20 @@ export function createGatewayModel(image: HTMLImageElement) {
         vec3 steel=texture2D(artwork,steelUV).rgb;
         float diffuse=.48+.52*max(0.,dot(n,sun));
         vec3 metal=mix(vec3(.032,.023,.027),steel*vec3(1.07,.95,.86),.52)*diffuse;
-        metal+=vec3(.095,.064,.041)*pow(max(0.,dot(n,normalize(sun+vec3(0.,0.,1.)))),14.);
+        // A narrow, warm strip of sun picks out the edges of the dark rails.
+        metal+=vec3(.17,.106,.061)*pow(max(0.,dot(n,normalize(sun+vec3(0.,0.,1.)))),21.);
         vec3 color=mix(metal,photo.rgb,ink*photo.a);
         float glint=dot(n-normalize(originalNormal),sun);
-        color*=1.+.12*glint*ink;
+        color*=1.+.3*glint*ink;
+        // The discharge catches the protruding blue-steel edges first.
+        float rim = max(0., dot(n, normalize(vec3(-1.,-.3,.18))));
+        color += vec3(.085,.26,.78)*charge*(.09+pow(rim,3.));
         vec2 p = vec2(artUV.x*540.,(1.-artUV.y)*527.);
         float lens = min(length((p-vec2(209.,452.))/vec2(70.,39.)),
                          length((p-vec2(399.,411.))/vec2(78.,44.)));
         float amber=(1.-smoothstep(.9,1.,lens))*smoothstep(.18,.65,photo.r-photo.b)*ink;
-        gl_FragColor=vec4(color*(1.+.32*amber*signal),1.);
+        color += amber*vec3(.24,.077,.012)*(.84+signal);
+        gl_FragColor=vec4(color*(1.+.44*amber*signal),1.);
         #include <colorspace_fragment>
       }`,
   })
@@ -419,12 +430,44 @@ export function createGatewayModel(image: HTMLImageElement) {
   )
   add('Left amber lamp', lamp(208, 451, leftLamp))
   add('Right amber lamp', lamp(400, 411, rightLamp))
+  // Both lenses share a single small halo plane at the front of the cages.
+  const glow = new ShaderMaterial({
+    uniforms: { signal: material.uniforms.signal },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    vertexShader: `
+      varying vec2 p;
+      void main() {
+        p = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform float signal;
+      varying vec2 p;
+      float lamp(vec2 v) {
+        vec2 q = v / vec2(75.,46.);
+        float r = dot(q,q);
+        return .22 * exp(-r*1.6) + .066 * exp(-r*.54);
+      }
+      void main() {
+        float light = lamp(p+vec2(96.,20.)) + lamp(p-vec2(96.,20.));
+        gl_FragColor = vec4(1.,.48,.105,light*(.85+signal));
+      }`,
+  })
+  const flare = new Mesh(new PlaneGeometry(540, 292), glow)
+  flare.position.copy(world(304, 431, 70))
+  // Light in the air has no solid surface to hit.
+  flare.raycast = () => {}
+  group.add(flare)
   return {
     group,
     signal: material.uniforms.signal,
+    charge: material.uniforms.charge,
     dispose() {
       for (const child of group.children) (child as Mesh).geometry.dispose()
       texture.dispose()
+      glow.dispose()
       material.dispose()
     },
   }

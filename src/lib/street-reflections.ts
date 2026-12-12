@@ -10,12 +10,14 @@ import {
   Shape,
   ShapeGeometry,
   SRGBColorSpace,
+  Texture,
   TextureLoader,
   Vector2,
   WebGLRenderer,
 } from 'three'
 import { createStreetLightRays } from './street-light-rays'
 import { createStreetTrees } from './street-trees'
+import { afterPaint } from './scene-frame'
 
 const streetWidth = 1600
 const streetHeight = 900
@@ -79,35 +81,13 @@ const occlusionPaths = [
   ],
 ]
 
-export async function createStreetReflections(host: HTMLElement) {
-  const canvas = document.createElement('canvas')
-  const renderer = new WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: 'low-power',
-  })
-  const loader = new TextureLoader()
-  const [texture, patchTexture] = await Promise.all([
-    loader.loadAsync('/media/skyway/street.webp'),
-    loader.loadAsync('/media/skyway/street-tree-plate.webp'),
-  ]).catch((error) => {
-    renderer.dispose()
-    throw error
-  })
-  texture.colorSpace = patchTexture.colorSpace = SRGBColorSpace
-
-  const scene = new Scene()
-  const camera = new OrthographicCamera(
-    0,
-    streetWidth,
-    0,
-    -streetHeight,
-    1,
-    420,
+// The wide plate has a matching clean patch and surveyed tree positions.
+// The closer portrait plate already contains the complete row of storefronts.
+async function addCanopy(scene: Scene) {
+  const patchTexture = await new TextureLoader().loadAsync(
+    '/media/skyway/street-tree-plate.webp',
   )
-  camera.position.z = 200
-
+  patchTexture.colorSpace = SRGBColorSpace
   const patch = new Mesh(
     new PlaneGeometry(cleanPlate.width, cleanPlate.height),
     new MeshBasicMaterial({
@@ -133,7 +113,9 @@ export async function createStreetReflections(host: HTMLElement) {
     return mesh
   })
 
+  await afterPaint()
   const trees = createStreetTrees()
+  await afterPaint()
   const fill = new HemisphereLight(0xa9c9eb, 0x5d4432, 0.65)
   const dusk = new DirectionalLight(0xffc088, 2.3)
   dusk.position.set(540, -220, 210)
@@ -141,6 +123,54 @@ export async function createStreetReflections(host: HTMLElement) {
   const rays = createStreetLightRays(trees.foreground, dusk)
   scene.add(trees.group, fill, dusk, dusk.target, rays.mesh)
 
+  return {
+    trees,
+    rays,
+    dispose() {
+      for (const occluder of occluders) occluder.geometry.dispose()
+      depth.dispose()
+      rays.dispose()
+      trees.dispose()
+      patch.geometry.dispose()
+      patch.material.dispose()
+      patchTexture.dispose()
+    },
+  }
+}
+
+export async function createStreetReflections(
+  host: HTMLElement,
+  plate: HTMLImageElement,
+) {
+  await plate.decode()
+  const portrait = plate.naturalWidth < plate.naturalHeight
+  const scene = new Scene()
+  const camera = new OrthographicCamera(
+    0,
+    streetWidth,
+    0,
+    -streetHeight,
+    1,
+    420,
+  )
+  camera.position.z = 200
+  const canvas = document.createElement('canvas')
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: !portrait,
+    powerPreference: 'low-power',
+  })
+  await afterPaint()
+  const canopy = portrait
+    ? undefined
+    : await addCanopy(scene).catch((error) => {
+        renderer.dispose()
+        throw error
+      })
+  const texture = new Texture(plate)
+  texture.needsUpdate = true
+  texture.colorSpace = SRGBColorSpace
   const crop = new Vector2()
   const clock = { value: 0 }
   const road = new Mesh(
@@ -153,7 +183,9 @@ export async function createStreetReflections(host: HTMLElement) {
         plate: { value: texture },
         crop: { value: crop },
         seconds: clock,
-        streetSize: { value: new Vector2(streetWidth, streetHeight) },
+        streetSize: {
+          value: new Vector2(plate.naturalWidth, plate.naturalHeight),
+        },
       },
       vertexShader: `varying vec2 viewUV;
         void main() { viewUV = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
@@ -168,7 +200,7 @@ export async function createStreetReflections(host: HTMLElement) {
     const w = host.clientWidth
     const h = host.clientHeight
     if (!w || !h) return
-    const ratio = w / h / (streetWidth / streetHeight)
+    const ratio = (w * plate.naturalHeight) / (h * plate.naturalWidth)
     crop.set(Math.min(1, ratio), Math.min(1, 1 / ratio))
     // Match the CSS background's center-cover crop on landscape and portrait.
     camera.left = ((1 - crop.x) * streetWidth) / 2
@@ -179,23 +211,26 @@ export async function createStreetReflections(host: HTMLElement) {
     renderer.setDrawingBufferSize(
       w,
       h,
-      Math.min(devicePixelRatio, 2, (texture.image.width * crop.x) / w),
+      Math.min(devicePixelRatio, 1.5, (plate.naturalWidth * crop.x) / w),
     )
   }
-  resize()
-  const observer = new ResizeObserver(resize)
-  observer.observe(host)
+  renderer.initTexture(texture)
+  await afterPaint()
+  await renderer.compileAsync(scene, camera)
   let active = false
   let frame = 0
   let previous = 0
+  let gustEnd = 0
 
   function paint(time: number) {
-    frame = requestAnimationFrame(paint)
-    if (time - previous < 1000 / 32) return
-    clock.value += Math.min((time - previous) / 1000, 0.1)
+    frame = time < gustEnd ? requestAnimationFrame(paint) : 0
+    if (time - previous < 1000 / 30 - 0.5) return
+    // Let the last gust die down as the reader comes to rest.
+    const wind = Math.min(1, Math.max(0, (gustEnd - time) / 600))
+    clock.value += Math.min((time - previous) / 1000, 0.1) * wind
     previous = time
-    trees.update(clock.value)
-    rays.capture(renderer, scene, camera)
+    canopy?.trees.update(clock.value)
+    canopy?.rays.capture(renderer, scene, camera)
     renderer.render(scene, camera)
     if (!canvas.isConnected) host.append(canvas)
   }
@@ -206,11 +241,20 @@ export async function createStreetReflections(host: HTMLElement) {
   }
 
   function start() {
+    if (!active) return
+    gustEnd = performance.now() + 780
     if (frame || renderer.getContext().isContextLost()) return
     previous = performance.now() - 1000 / 32
     frame = requestAnimationFrame(paint)
   }
 
+  const observer = new ResizeObserver(() => {
+    resize()
+    start()
+  })
+  observer.observe(host)
+  resize()
+  window.addEventListener('scroll', start, { passive: true })
   canvas.addEventListener('webglcontextlost', () => {
     stop()
     canvas.remove()
@@ -228,15 +272,11 @@ export async function createStreetReflections(host: HTMLElement) {
     dispose() {
       stop()
       observer.disconnect()
-      for (const occluder of occluders) occluder.geometry.dispose()
-      depth.dispose()
-      rays.dispose()
-      trees.dispose()
+      active = false
+      window.removeEventListener('scroll', start)
+      canopy?.dispose()
       road.geometry.dispose()
       road.material.dispose()
-      patch.geometry.dispose()
-      patch.material.dispose()
-      patchTexture.dispose()
       texture.dispose()
       renderer.dispose()
       canvas.remove()

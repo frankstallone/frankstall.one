@@ -8,6 +8,7 @@ import {
 } from 'three'
 import { recliningLion } from './lion'
 import { castStone, inscriptionFace, lionStone } from './stone'
+import { afterPaint } from '../../lib/scene-frame'
 
 type Course = [height: number, width: number, depth: number]
 
@@ -73,9 +74,11 @@ function masonry(courses: Course[], openFrontCourse?: number) {
   return geometry
 }
 
-export function createMonuments(): Group {
+export async function createMonuments(): Promise<Group> {
   const stone = castStone().material
+  await afterPaint()
   const inscription = castStone(true)
+  await afterPaint()
   const carving = lionStone(stone)
   const lionGeometry = recliningLion(carving)
   const pier = masonry([

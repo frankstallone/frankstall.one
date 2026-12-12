@@ -60,9 +60,10 @@ const fragmentShader = /* glsl */ `
       float z = mix(-114.0, 84.0, (float(i) + 0.5) / 18.0);
       vec3 samplePoint = vec3(streetPosition, z);
       vec3 uv = 0.5 + 0.5 * (lightProjection * vec4(samplePoint, 1.0)).xyz;
-      float density = shaft(uv.xy, apertures[0], vec2(23.0, 79.0))
-                    + shaft(uv.xy, apertures[1], vec2(21.0, 70.0)) * 0.89
-                    + shaft(uv.xy, apertures[2], vec2(24.0, 86.0)) * 0.66;
+      // At dusk the canopy receives a broad patch of sky through each gap.
+      float density = shaft(uv.xy, apertures[0], vec2(13., 21.))
+                    + shaft(uv.xy, apertures[1], vec2(11., 17.)) * .89
+                    + shaft(uv.xy, apertures[2], vec2(14., 24.)) * .66;
       if (density < 0.001) continue;
       float nearestLeaf = texture2D(canopyDepth, uv.xy).r;
       float lit = smoothstep(-0.003, 0.005, nearestLeaf - uv.z);
@@ -70,7 +71,7 @@ const fragmentShader = /* glsl */ `
       light += density * lit * fade;
     }
 
-    float opacity = light * 0.084 * (1.0 - smoothstep(0.66, 1.0, edge));
+    float opacity = light * .011 * (1.0 - smoothstep(0.52, 1.0, edge));
     if (opacity < 0.002) discard;
     gl_FragColor = vec4(sunlight, min(opacity, 0.26));
     #include <colorspace_fragment>

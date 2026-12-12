@@ -44,9 +44,9 @@
 
 .skyway-gateway {
   position: absolute;
-  left: max(64%, calc(100% - 46vw));
-  top: max(15%, calc((100% - 100svh) / 2 + max(4.5rem, 15svh)));
-  width: min(22.5%, 41svh);
+  right: calc(50% - min(43.75vw, 34svh + 24vw));
+  top: calc((100% - 100svh) / 2 + max(4.5rem, 11svh) + var(--sky-crop, 0px));
+  width: min(30vw, 51svh);
   padding: 0;
   border: 0;
   background: transparent;
@@ -120,19 +120,24 @@
 .home-hero > .site-header {
   position: absolute;
   inset-block-start: 0;
+  background: linear-gradient(to bottom, #07132499, transparent);
 }
 
 .home-intro {
+  position: relative;
   padding-block: var(--spacing-2xl-3xl);
+  margin-block-end: 18svh;
 }
 
 .home-intro h1 {
   color: var(--color-gold-200);
-  font-size: clamp(var(--text-step-3), 4vw, var(--text-step-5));
+  /* In short windows the bank passes the headline before the wheels ignite. */
+  font-size: min(4vw, 7svh, var(--text-step-5));
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-flat);
   letter-spacing: -0.035em;
   text-wrap: initial;
+  text-shadow: 0 0.04em 0.14em #07132466;
 }
 
 .home-intro h1 > .hero-phrase {
@@ -145,44 +150,33 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .home-hero {
-    /* Start navigation 400ms after the last headline word settles. */
-    --nav-delay: 4.09s;
-    --nav-duration: 900ms;
+    --nav-delay: 1s;
+    --nav-duration: 460ms;
   }
 
   .home-intro-copy {
     --phrase-delay: 0s;
-    --entrance-blur: 6px;
+    --entrance-blur: 3px;
   }
 
   .home-intro h1 > .hero-phrase + .hero-phrase {
-    --phrase-delay: 1.65s;
+    --phrase-delay: 320ms;
   }
 
   .home-hero .hero-word {
     display: inline-block;
-    animation: home-hero-enter 1.4s ease-in-out backwards;
-    animation-delay: calc(var(--phrase-delay) + var(--word-index) * 160ms);
+    animation: home-hero-enter 650ms ease-out backwards;
+    animation-delay: calc(var(--phrase-delay) + var(--word-index) * 65ms);
   }
 
   .home-hero .site-navigation {
     --entrance-blur: 3px;
-    animation: home-hero-enter var(--nav-duration) ease-in-out var(--nav-delay)
+    animation: home-hero-enter var(--nav-duration) ease-out var(--nav-delay)
       backwards;
   }
 
   .home-hero .site-navigation:focus-within {
     --nav-delay: calc(-1 * var(--nav-duration));
-  }
-
-  .home-hero .site-navigation a {
-    animation: home-nav-enable 0s var(--nav-delay) backwards;
-  }
-}
-
-@keyframes home-nav-enable {
-  from {
-    pointer-events: none;
   }
 }
 
@@ -228,15 +222,6 @@
   }
 }
 
-/* Keep the gateway and the signal inside the opening crop on squarer screens. */
-@media (orientation: landscape) and (max-aspect-ratio: 16/9) {
-  .skyway-plane {
-    left: auto;
-    right: 0;
-    translate: 0 -50%;
-  }
-}
-
 @media (orientation: portrait) {
   .skyway-plane {
     left: auto;
@@ -250,9 +235,18 @@
     /* The photograph is right-aligned. Allow for its vertical crop so the
        gateway sits between the navigation and headline across portrait sizes. */
     left: auto;
-    right: 19vw;
-    top: calc((100% - 100svh) / 2 + clamp(4rem, 32svh - 7.5rem, 16svh));
-    width: min(35%, 54vw);
+    right: 11vw;
+    top: calc((100% - 100svh) / 2 + max(4.5rem, 14svh, 45svh - 61vw));
+    width: min(32svh, 62vw);
+  }
+
+  .home-intro {
+    margin-block-end: 0;
+    margin-block-start: 10svh;
+  }
+
+  .home-intro h1 {
+    font-size: min(5.25vw, var(--text-step-5));
   }
 
   .skyway-headlights {
@@ -280,22 +274,31 @@
     gap: var(--spacing-xs);
   }
 
-  .home-intro-copy {
-    max-inline-size: 75%;
-  }
-
-  .home-intro {
-    margin-block-start: 17%;
-  }
-
   .home-intro h1 {
-    max-inline-size: 18ch;
-    font-size: var(--text-step-3);
     line-height: var(--leading-fine);
   }
 
-  .home-intro h1 > .hero-phrase {
-    text-wrap: balance;
+  @media (orientation: portrait) {
+    .home-intro h1 {
+      max-inline-size: min(18ch, 68vw);
+      font-size: clamp(1.65rem, 4.5svh, var(--text-step-4));
+    }
+
+    .home-intro h1 > .hero-phrase {
+      text-wrap: balance;
+    }
+  }
+}
+
+@media (width < 23rem) {
+  .home-hero > .site-header {
+    padding-inline: var(--spacing-xs);
+  }
+  .home-hero .site-wordmark-image {
+    inline-size: 5.5rem;
+  }
+  .home-hero .site-navigation {
+    gap: var(--spacing-2xs);
   }
 }
 

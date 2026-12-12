@@ -50,7 +50,7 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
                   {post.data.title}
                 </a>
               </h3>
-              <p>{post.data.description}</p>
+              <p>{post.data.description.replaceAll('3 TB', '3\u00a0TB')}</p>
               {index === 0 &&
                 post.id === 'organizing-decades-of-photos-with-an-ai-agent' && (
                   <dl class="archive-figures">
