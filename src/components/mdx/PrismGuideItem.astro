@@ -5,11 +5,15 @@ interface Props {
   weight: (typeof prismWeights)[number][0]
 }
 const { weight } = Astro.props
-const swatch = prismWeights.find(row => row[0] === weight)
+const swatch = prismWeights.find((row) => row[0] === weight)
 if (!swatch) throw new Error(`Unknown Prism weight: ${weight}`)
 const amber = swatch[3]
 ---
-<li class="guide-item" style={{ '--swatch': amber, '--gray': neutralAtSameLightness(amber) }}>
+
+<li
+  class="guide-item"
+  style={{ '--swatch': amber, '--gray': neutralAtSameLightness(amber) }}
+>
   <slot />
 </li>
 <style>
@@ -18,7 +22,9 @@ const amber = swatch[3]
     padding-inline-start: 1.3em;
     list-style: none;
   }
-  .guide-item :global(strong) { font-weight: var(--font-weight-semibold); }
+  .guide-item :global(strong) {
+    font-weight: var(--font-weight-semibold);
+  }
   .guide-item::before {
     content: '';
     position: absolute;
@@ -29,15 +35,20 @@ const amber = swatch[3]
     border-radius: 32%;
     corner-shape: squircle;
     background: var(--swatch);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, currentColor 25%, transparent);
   }
   @supports (corner-shape: squircle) {
-    .guide-item::before { border-radius: 50%; }
+    .guide-item::before {
+      border-radius: 50%;
+    }
   }
   :global(#prism-lightness:has(input:checked) ~ ul) .guide-item::before {
     background: var(--gray);
   }
   @media (forced-colors: active) {
-    .guide-item::before { border: 1px solid CanvasText; }
+    .guide-item::before {
+      border: 1px solid CanvasText;
+    }
   }
 </style>
