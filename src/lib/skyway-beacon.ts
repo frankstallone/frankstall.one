@@ -11,7 +11,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createSkywayJump } from './skyway-jump'
-import { flashSeconds, flightSeconds } from './skyway-lanes'
+import { exitSeconds, flashSeconds, flightSeconds } from './skyway-lanes'
 import { createSkywayFlight } from './skyway-flight'
 import { createGatewayModel, gatewaySize } from './skyway-gateway'
 import { windFragment } from './skyway-wind'
@@ -197,6 +197,7 @@ export async function createBeaconView(
     previous = 0,
     elapsed = 0
   let lastExposure = 0
+  let lastFlightTime = 0
   let active = false
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
@@ -204,7 +205,19 @@ export async function createBeaconView(
   }
   function paint(now: number) {
     const milliseconds = Number(timeline?.currentTime ?? 0)
-    const seconds = (milliseconds - delay) / 1000
+    let seconds = (milliseconds - delay) / 1000
+    // The CSS clock keeps ticking during cold GPU stalls. Limit the approach
+    // to one 15 fps step per paint so the car cannot skip straight to fire.
+    // Seek the shared clock so the flash and trails stay in sync with the car.
+    if (
+      lastFlightTime < exitSeconds &&
+      seconds > lastFlightTime + 1 / 15 &&
+      timeline?.playState === 'running'
+    ) {
+      seconds = lastFlightTime + 1 / 15
+      timeline.currentTime = delay + seconds * 1000
+    }
+    lastFlightTime = Math.max(0, seconds)
     // The portrait route banks at its distant lamps. Draw the entire flyby
     // at display cadence, then ease back to the sky's idle frame rate.
     const inFlight = seconds >= 0 && seconds <= flashSeconds + 0.4
