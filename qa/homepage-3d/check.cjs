@@ -162,6 +162,16 @@ async function checkMotion(page, mobile) {
     flight: 'running',
     matchingHeadings: true,
   })
+  // Keep the original sky and beacon lane visible at the old crossfade
+  // and after the pan settles, including when scrolling back up.
+  for (const progress of [0.37, 0.6, 0.37]) {
+    await page.evaluate((t) => scrollOver(innerHeight * t, 180), progress)
+    const sky = await page.locator('.skyway-frame').evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [style.visibility, style.opacity]
+    })
+    assert.deepEqual(sky, ['visible', '1'], 'continuous sky at ' + progress)
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForFunction(
     () =>

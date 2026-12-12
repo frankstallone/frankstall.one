@@ -34,15 +34,6 @@ interface Props {
     height: 100%;
     object-fit: cover;
   }
-  /* Extend the top of the clouds just beyond the crop. This guard band
-     prevents a hard seam as the last airborne lamps disappear. */
-  street-reflections::after {
-    content: '';
-    position: absolute;
-    inset: -100% 0 100%;
-    transform: scaleY(-1);
-    background: var(--street-photo) center / cover no-repeat;
-  }
   street-reflections::before {
     content: '';
     position: absolute;

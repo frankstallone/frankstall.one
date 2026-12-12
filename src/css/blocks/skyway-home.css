@@ -13,7 +13,7 @@
      through the roofline, then the street holds behind the paper. */
   padding-block-start: 56svh;
   --street-photo: var(--wide-road);
-  --sky-fade-end: 46svh;
+  --sky-descent: 52svh;
 }
 
 .street-camera {
@@ -38,11 +38,11 @@
   display: none;
 }
 
-/* The sky stays active until it fades, even as the paper enters. */
+/* Keep the lights moving until the newspaper covers the sky. */
 .skyway-range {
   position: absolute;
   inset: 0 0 auto;
-  block-size: var(--sky-fade-end);
+  block-size: 100svh;
   pointer-events: none;
 }
 
@@ -93,9 +93,9 @@
       inline-size: max(100cqw, calc(100cqh * 16 / 9));
       aspect-ratio: 1920 / 1688;
       translate: -50% 0;
-      transform-origin: center top;
+      transform-origin: center bottom;
       animation: descend-to-street cubic-bezier(0.3, 0.42, 0.55, 1) both;
-      animation-range: 0px 52svh;
+      animation-range: 0px var(--sky-descent);
     }
 
     /* The wind mask feathers the sky into the roofs. The road and its
@@ -113,12 +113,14 @@
       inline-size: 100%;
       aspect-ratio: 2048 / 1159;
       translate: -50% -50%;
-      animation: clear-beacons linear both;
-      animation-range: 28svh var(--sky-fade-end);
     }
 
+    /* Only the offscreen replay button leaves the tab order. The lamps
+       and clouds stay on the same panorama all the way to the roofline. */
     .live-skyway .skyway-gateway {
       pointer-events: auto;
+      animation: hide-gateway linear both;
+      animation-range: 0px var(--sky-descent);
     }
 
     .street-story > .paper-pages {
@@ -134,7 +136,7 @@
     .skyway-home
       :is(
         .live-skyway,
-        .skyway-frame,
+        .skyway-gateway,
         .skyway-opening .site-header,
         .skyway-opening .home-intro
       ) {
@@ -148,13 +150,13 @@
     transform: translateY(calc(-31.31% - var(--sky-crop)));
   }
   to {
-    transform: translateY(-68.01%);
+    /* Move just past the sign without running out of road below. */
+    transform: translateY(-68.01%) scale(var(--street-zoom, 1.08));
   }
 }
 
-@keyframes clear-beacons {
+@keyframes hide-gateway {
   to {
-    opacity: 0;
     visibility: hidden;
   }
 }
@@ -929,6 +931,12 @@
 
   .contact-panel .contact-brand {
     margin-block-start: var(--spacing-2xs);
+  }
+}
+
+@media (orientation: landscape) and (height < 36rem) {
+  .live-skyway {
+    --street-zoom: 1.22;
   }
 }
 

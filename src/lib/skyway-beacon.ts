@@ -200,6 +200,9 @@ export async function createBeaconView(
   let active = false
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
+    paint(now)
+  }
+  function paint(now: number) {
     const milliseconds = Number(timeline?.currentTime ?? 0)
     const seconds = (milliseconds - delay) / 1000
     // The portrait route banks at its distant lamps. Draw the entire flyby
@@ -210,7 +213,12 @@ export async function createBeaconView(
       Math.abs(gateway.rotation.y - targetX) +
         Math.abs(gateway.rotation.x - targetY) >
       0.001
-    if (!inFlight && !tilting && now - previous < 1000 / (idle ? 20 : 30) - 0.5)
+    if (
+      active &&
+      !inFlight &&
+      !tilting &&
+      now - previous < 1000 / (idle ? 20 : 30) - 0.5
+    )
       return
     const dt = Math.min((now - previous) / 1000, 0.1)
     previous = now
@@ -291,6 +299,10 @@ export async function createBeaconView(
         frame = requestAnimationFrame(draw)
       }
       if (!active) {
+        // A jump straight to the paper can finish the flight between frames.
+        // Leave a clean sky around the sheet before suspending the canvas.
+        if (frame && timeline?.playState === 'finished')
+          paint(performance.now())
         cancelAnimationFrame(frame)
         frame = 0
         lastExposure = 0
