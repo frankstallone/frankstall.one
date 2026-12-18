@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { prismWeights, swatchMetrics } from './prism-weights'
 
 describe('Prism swatch inspector', () => {
+  it('keeps all four Equinox shadows in order after 900', () => {
+    expect(prismWeights).toHaveLength(25)
+    expect(prismWeights.slice(-5).map(([weight]) => weight)).toEqual([
+      '900',
+      '925',
+      '950',
+      '975',
+      '999',
+    ])
+  })
+
   it('measures the sRGB exports used for the three slider stops', () => {
     const mid = prismWeights.find(([weight]) => weight === '500')!
     const original = prismWeights.find(([weight]) => weight === '200')!

@@ -56,7 +56,7 @@ The rows below show Prism’s `primary` (blue), `secondary` (brown), and `highli
     **Three-quarter tones `650–900`.** Look here for heading and body text on a light surface.
   </PrismGuideItem>
   <PrismGuideItem weight="950">
-    **Shadows `950–999`.** Try one for text on a highlight, or as the page background in dark mode.
+    **Shadows `925–999`.** Try one for text on a highlight, or as the page background in dark mode.
   </PrismGuideItem>
 </ul>
 
@@ -68,17 +68,19 @@ Back to the button. Keep the label white. On blue `500`, its contrast ratio is 4
 
 Both `500`s got me close enough to predict the contrast, but 4.5:1 is the [WCAG AA minimum for normal text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The blue falls just short. For that white label, I’d try blue `550` next. If the button has to be the original brand amber, I can keep the `200` fill and use black text. That pair measures 12.88:1.
 
-## What the Universal preset does
+## What the presets show
 
 <RailDigression
   class="post__rail-digression--right"
   label="Digression 01"
   note="Really, 000 and 999 make the most sense on a neutral scale. Even on the amber scale, they’re pure white and pure black."
 >
-  Kevin’s original *Univers* scale had 22 weights, from highlights through shadows. Prism Color and Tonal Foundry use 23, with `075` as an extra step near the light end. Select **Universal** and you’ll see all 23, from `000` to `999`.
+  Select **Universal** in Tonal Foundry and you’ll see the 22 weights from Kevin’s original *Univers* scale. **Equinox**, the default, adds `075` near white and `925` and `975` near black. That gives me the same small steps at both ends of the scale.
 </RailDigression>
 
-Each preset shows which weights that system uses and what it calls them. Switch the preview to Material Design 3 and our `200` amber is labeled `80`. In Adobe Spectrum, it’s `400`. In all three previews, the color is `#FFC107`.
+Say I’m working in dark mode. I can start with `975` for the page, put a `950` card on it, and open a sheet at `925`. If the sheet is hard to pick out, I can try `900` or add a border.
+
+Each preset shows which weights a system uses and what it calls them. Switch the preview to Material Design 3 and our `200` amber is labeled `80`. In Adobe Spectrum, it’s `400`. The color is still `#FFC107`. Whichever preset you preview, Tonal Foundry exports all 25 weights.
 
 ## A palette I can reason about across modes
 
@@ -87,3 +89,5 @@ After decades of working with color palettes, the part I’ve struggled with is 
 Take the route name. On a light background I’d try `amber-line-750` for the text. On a dark background I’d try `amber-line-200`. That’s the original amber from the top of this article, and now it’s the lettering. For a high contrast version, I might use white text on black and keep the amber in the route marker.
 
 This is why I think the color science is worth learning. I can ask an agent to build those three versions and show me the contrast for each pair. Then I can select the Amber Line and see what happens when the row changes color. If the name gets hard to read, I can give the agent something specific to try. “Keep the route marker amber. Move the label one weight lighter on that dark selected row, and check it against the new background.”
+
+**Updated December 18, 2026.** I added two weights, `925` and `975`, to give dark mode surfaces a little more flexibility. Equinox is now the default. Kevin’s original 22 weights are still available under Universal. [See the difference.](https://tonal.frankstall.one/shadow-steps)

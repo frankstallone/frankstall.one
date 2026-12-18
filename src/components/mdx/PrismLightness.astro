@@ -19,7 +19,7 @@ const tonalGroups = [
   { name: '¼ tones', start: 4, end: 9 },
   { name: 'Midtones', start: 10, end: 14 },
   { name: '¾ tones', start: 15, end: 20 },
-  { name: 'Shadows', start: 21, end: 22 },
+  { name: 'Shadows', start: 21, end: prismWeights.length - 1 },
 ]
 const initialWeight = '500'
 const initialHex = prismWeights
@@ -58,7 +58,10 @@ const initial = swatchMetrics(initialHex)
       Grayscale
     </label>
   </figcaption>
-  <div class="ramps study-canvas">
+  <div
+    class="ramps study-canvas"
+    style={{ '--weight-count': prismWeights.length }}
+  >
     <div class="row" id="prism-bands">
       <div class="strip bands">
         {
@@ -86,7 +89,7 @@ const initial = swatchMetrics(initialHex)
             class="strip"
             role="group"
             data-scale={name}
-            aria-label={`${name} scale, 23 weights from light to dark`}
+            aria-label={`${name} scale, ${prismWeights.length} weights from light to dark`}
           >
             {prismWeights.map((row) => (
               <button
@@ -443,7 +446,7 @@ const initial = swatchMetrics(initialHex)
   }
   .strip {
     display: grid;
-    grid-template-columns: repeat(23, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--weight-count), minmax(0, 1fr));
     gap: 3px;
   }
   .bands {
