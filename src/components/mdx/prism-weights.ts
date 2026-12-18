@@ -2,7 +2,7 @@ import { contrastReading } from './contrast-reading'
 
 // Prism starter palette, in primary, secondary, highlight order. These are the
 // sRGB hex exports from Tonal Foundry’s buildScale with the original seed keys.
-// Source: frankstallone/f4-tonal-foundry @ 1c85c22, src/lib/palettes.ts.
+// Source: frankstallone/f4-tonal-foundry @ a1f8a23, src/lib/palettes.ts.
 export const prismWeights = [
   ['000', '#ffffff', '#ffffff', '#ffffff'],
   ['025', '#f4f9fd', '#f9f8f7', '#fff7e6'],
@@ -25,7 +25,9 @@ export const prismWeights = [
   ['800', '#00325b', '#3a2f1e', '#402e00'],
   ['850', '#00284a', '#2d2416', '#322300'],
   ['900', '#001d39', '#211a0f', '#251a00'],
+  ['925', '#001830', '#1c160c', '#1f1500'],
   ['950', '#001226', '#161008', '#181000'],
+  ['975', '#000a19', '#0c0804', '#0e0800'],
   ['999', '#000000', '#000000', '#000000'],
 ] as const
 
