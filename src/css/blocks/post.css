@@ -4,14 +4,9 @@
   /* The outer wrapper owns the page inset, including on narrow screens. */
   --post-rail-gutter: 0px;
 
-  /* Enable container queries & units */
   container-type: inline-size;
 }
 
-/*
-  Phase 1: Add layout rails to blog content.
-  Phase 2: Default all direct children to the content rail.
-*/
 .post .post__content {
   display: grid;
   grid-template-columns:
@@ -43,7 +38,6 @@
   max-inline-size: none;
 }
 
-/* Phase 3: route non-text blocks to wider rails */
 .post
   .post__content
   > :is(
@@ -68,7 +62,6 @@
   grid-column: popout;
 }
 
-/* Phase 4: explicit opt-in rail controls */
 .post .post__content > :is(.post__full, .post__breakout, .breakout) {
   grid-column: full;
   width: 100%;

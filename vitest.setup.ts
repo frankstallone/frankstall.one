@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 
-// Add custom element to the registry since we're testing a web component
+// Likes.test.ts exercises this stand-in for the element defined in Likes.astro.
 customElements.define(
   'post-likes',
   class extends HTMLElement {
@@ -12,7 +12,6 @@ customElements.define(
 
     constructor() {
       super()
-      // Initialize properties that we access in the tests
       this.liked = false
       this.count = Number(this.dataset.initial || 0)
       this.countSpan = null
@@ -43,7 +42,6 @@ customElements.define(
           this.likeButton.disabled = true
         }
 
-        // Optimistic update
         this.liked = desiredLiked
         if (this.liked) {
           this.count++
@@ -71,7 +69,6 @@ customElements.define(
           this.applyServerState(await response.json())
           this.updateUI()
         } catch (error) {
-          // Revert on error
           this.count = initialCount
           this.liked = wasLiked
           this.updateUI()
@@ -84,7 +81,6 @@ customElements.define(
       })
     }
 
-    // Methods that we call in the tests
     updateUI() {
       if (this.liked) {
         this.classList.add('bg-gray-1400')

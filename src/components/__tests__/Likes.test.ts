@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/dom'
 
-// Mock fetch globally
 const mockFetch = vi.fn()
 global.fetch = mockFetch
 
 describe('Likes Component', () => {
   let container: HTMLElement
 
-  // Helper function to create and mount component
   const mountComponent = (
     props = { count: 0, slug: 'test-post' },
     initialResponse: unknown = {
@@ -16,7 +14,6 @@ describe('Likes Component', () => {
       json: () => Promise.resolve({ liked: false, count: props.count }),
     },
   ) => {
-    // Set up default mock response for initial state check
     mockFetch.mockResolvedValueOnce(initialResponse)
 
     const template = document.createElement('template')
@@ -45,14 +42,11 @@ describe('Likes Component', () => {
   }
 
   beforeEach(() => {
-    // Reset fetch mock
     mockFetch.mockReset()
-    // Clear DOM
     document.body.innerHTML = ''
   })
 
   afterEach(() => {
-    // Cleanup
     container?.remove()
     vi.useRealTimers()
     vi.restoreAllMocks()
@@ -119,10 +113,8 @@ describe('Likes Component', () => {
     mountComponent({ count: initialCount, slug: 'test-post' })
     const button = await waitForReady()
 
-    // Click the like button
     fireEvent.click(button)
 
-    // Check immediate UI update
     await waitFor(() => {
       const countElement = getCountElement()
       expect(countElement.textContent).toContain((initialCount + 1).toString())
@@ -167,21 +159,17 @@ describe('Likes Component', () => {
 
   it('should revert UI on failed like request', async () => {
     const initialCount = 5
-    // Mock initial state fetch
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ liked: false, count: initialCount }),
     })
-    // Mock failed like request
     mockFetch.mockRejectedValueOnce(new Error('Network error'))
 
     mountComponent({ count: initialCount, slug: 'test-post' })
     const button = await waitForReady()
 
-    // Click the like button
     fireEvent.click(button)
 
-    // Wait for reversion
     await waitFor(() => {
       const countElement = getCountElement()
       expect(countElement.textContent).toContain(initialCount.toString())
@@ -191,12 +179,10 @@ describe('Likes Component', () => {
 
   it('should handle server errors correctly', async () => {
     const initialCount = 5
-    // Mock initial state fetch
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ liked: false, count: initialCount }),
     })
-    // Mock server error response
     mockFetch.mockResolvedValueOnce({
       ok: false,
     })
@@ -204,10 +190,8 @@ describe('Likes Component', () => {
     mountComponent({ count: initialCount, slug: 'test-post' })
     const button = await waitForReady()
 
-    // Click the like button
     fireEvent.click(button)
 
-    // Wait for reversion
     await waitFor(() => {
       const countElement = getCountElement()
       expect(countElement.textContent).toContain(initialCount.toString())

@@ -1,19 +1,5 @@
-/* AUTO GRID
-Related Every Layout: https://every-layout.dev/layouts/grid/
-More info on the flexible nature: https://piccalil.li/tutorial/create-a-responsive-grid-layout-with-no-media-queries-using-css-grid/
-A flexible layout that will create an auto-fill grid with
-configurable grid item sizes
-
-CUSTOM PROPERTIES AND CONFIGURATION
---gutter (var(--spacing-s-l)): This defines the space
-between each item.
-
---grid-min-item-size (14rem): How large each item should be
-ideally, as a minimum.
-
---grid-placement (auto-fill): Set either auto-fit or auto-fill
-to change how empty grid tracks are handled */
-
+/* https://every-layout.dev/layouts/grid/ */
+/* https://piccalil.li/tutorial/create-a-responsive-grid-layout-with-no-media-queries-using-css-grid/ */
 .grid {
   display: grid;
   grid-template-columns: repeat(
@@ -23,25 +9,21 @@ to change how empty grid tracks are handled */
   gap: var(--gutter, var(--spacing-s-l));
 }
 
-/* A split 50/50 layout */
 .grid[data-layout='50-50'] {
   --grid-placement: auto-fit;
   --grid-min-item-size: clamp(16rem, 50vw, 33rem);
 }
 
-/* Three column grid layout */
 .grid[data-layout='thirds'] {
   --grid-placement: auto-fit;
   --grid-min-item-size: clamp(16rem, 33%, 20rem);
 }
 
-/* Twelve column grid layout */
 .grid[data-layout='twelfths'] {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
 }
 
-/* Case study layout */
 .grid[data-layout='case'] {
   grid-template-columns: 1fr;
 }
@@ -52,7 +34,6 @@ to change how empty grid tracks are handled */
   }
 }
 
-/* Blog roll layout */
 .grid[data-layout='posts'] {
   grid-template-columns: 1fr;
 }
@@ -76,7 +57,6 @@ to change how empty grid tracks are handled */
   }
 }
 
-/* Home page layout: label rail + two content columns */
 .grid[data-layout='f4-home'] {
   grid-template-columns: 1fr;
 }
@@ -88,13 +68,11 @@ to change how empty grid tracks are handled */
   }
 }
 
-/* Seven column grid layout */
 .grid[data-layout='sevenths'] {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
 }
 
-/* Special layout for larger devices. Used on home page intro */
 .grid[data-layout='lg:10/2'] {
   grid-template-columns: 100%;
 }
