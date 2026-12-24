@@ -32,14 +32,6 @@
 
 @import './global/variables.css' layer(base);
 @import './global/global-styles.css' layer(base);
-/* 
-See issue: https://github.com/frankstallone/astro-cube-boilerplate/issues/1
-Reference source: https://github.com/Set-Creative-Studio/cube-boilerplate/blob/main/src/css/global.css#L11
-
-@import-glob 'blocks/*.css';
-@import-glob 'components/*.css';
-@import-glob 'utilities/*.css'; 
-*/
 
 @import './blocks/button.css' layer(components);
 @import './blocks/card.css' layer(components);

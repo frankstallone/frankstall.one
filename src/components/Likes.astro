@@ -99,11 +99,9 @@ const { count, slug } = Astro.props
     }
 
     connectedCallback() {
-      // Set the initial count
       if (this.count !== 0) {
         this.countValue.textContent = this.count.toString()
       }
-      // Add event listener to the button
       this.addLikeButtonEventListener()
       // Update the liked state before allowing user interaction
       void this.hydrateLikedState()
@@ -118,7 +116,6 @@ const { count, slug } = Astro.props
       this.likeButton.addEventListener('click', async (e) => {
         e.preventDefault()
 
-        // Prevent multiple rapid clicks
         if (this.isUpdating) {
           return
         }
@@ -138,7 +135,6 @@ const { count, slug } = Astro.props
     }
 
     private async handleLikeClick() {
-      // Store initial state for rollback
       const initialCount = this.count
       const wasLiked = this.liked
       const desiredLiked = !this.liked
@@ -160,11 +156,10 @@ const { count, slug } = Astro.props
         this.applyServerState((await response.json()) as LikeResponse)
         this.updateUI()
       } catch (error) {
-        // Revert on error
         this.count = initialCount
         this.liked = wasLiked
         this.updateUI()
-        throw error // Re-throw for the caller
+        throw error
       }
     }
 

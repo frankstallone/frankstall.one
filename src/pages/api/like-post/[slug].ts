@@ -25,13 +25,6 @@ const databaseUnavailableResponse = () =>
     503,
   )
 
-/**
- * Handles a POST request to set a post's liked state.
- * @param params - The parameters from the request URL.
- * @param request - The incoming request object.
- * @param clientAddress - The IP address of the client making the request.
- * @returns A response indicating the current liked state and count.
- */
 export const POST: APIRoute = async ({ params, request, clientAddress }) => {
   const { slug } = params
   if (!slug) {
@@ -81,15 +74,7 @@ export const POST: APIRoute = async ({ params, request, clientAddress }) => {
   )
 }
 
-/**
- * Handles a GET request to check if a user has liked a post.
- * @param params - The parameters from the request URL.
- * @param request - The incoming request object.
- * @param clientAddress - The IP address of the client making the request.
- * @returns A response indicating whether the user has liked the post.
- */
 export const GET: APIRoute = async ({ params, request, clientAddress }) => {
-  // get slug of the post assuming a request like `/api/like-post/[slug].ts`
   const { slug } = params
   if (!slug) {
     return jsonResponse({ message: 'Slug is required' }, 400)
@@ -104,12 +89,9 @@ export const GET: APIRoute = async ({ params, request, clientAddress }) => {
   const userAgent = request.headers.get('user-agent') ?? 'unknown'
   const clientId =
     clientAddress ?? request.headers.get('x-forwarded-for') ?? 'unknown'
-  // hash the UA, IP address, and post slug to create a unique ID
   const id = await digest(`${userAgent}:${clientId}:${slug}`)
-  // check if the like exists in the database
   const existingLike = await database.select().from(Like).where(eq(Like.id, id))
   const count = await countCurrentPostLikes(database, slug)
-  // return a response indicating whether the user has liked the post
   return jsonResponse(
     {
       liked: existingLike.length > 0,
@@ -122,11 +104,6 @@ export const GET: APIRoute = async ({ params, request, clientAddress }) => {
 
 type Database = NonNullable<typeof db>
 
-/**
- * Counts the number of likes for a given post slug.
- * @param slug - The slug of the post.
- * @returns A promise that resolves to the number of likes.
- */
 async function countCurrentPostLikes(
   database: Database,
   slug: string,
@@ -138,13 +115,8 @@ async function countCurrentPostLikes(
   return Number(postLikesCount)
 }
 
-/**
- * Hashes the given message using SHA-256 algorithm.
- * @param message - The message to be hashed.
- * @returns A base64 encoded string representing the hashed message.
- */
 async function digest(message: string) {
-  const msgUint8 = new TextEncoder().encode(message) // encode as (utf-8) Uint8Array
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8) // hash the message
+  const msgUint8 = new TextEncoder().encode(message)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8)
   return Buffer.from(hashBuffer).toString('base64')
 }
